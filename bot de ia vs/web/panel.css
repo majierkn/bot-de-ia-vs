@@ -1,5 +1,5 @@
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
   --ink: #152a25;
   --forest: #122c27;
   --forest-soft: #1c3d35;
@@ -10,6 +10,49 @@
   --line: rgba(21, 42, 37, 0.18);
   --font-display: "Space Grotesk", "Trebuchet MS", sans-serif;
   --font-mono: "DM Mono", Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #edf4ee;
+    --forest: #101f1b;
+    --forest-soft: #1a302a;
+    --paper: #17231f;
+    --white: #f6f8f2;
+    --line: rgba(237, 244, 238, 0.2);
+  }
+
+  .panel-sidebar,
+  .queue-section,
+  .xp-section,
+  .history-section,
+  .stats-section,
+  .settings-section,
+  .guild-picker select,
+  .search-form input,
+  .settings-form input,
+  .settings-form select {
+    background-color: #1d2c27;
+    color: var(--ink);
+  }
+
+  .queue-item,
+  .history-item,
+  .stat-card,
+  .settings-card {
+    background-color: #22332d;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 * {

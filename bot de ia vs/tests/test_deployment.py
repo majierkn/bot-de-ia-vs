@@ -58,6 +58,17 @@ def test_python_and_ytdlp_versions_are_consistent_and_build_context_is_clean() -
     assert "python:3.12-slim" in dockerfile
 
 
+def test_panel_uses_system_theme_and_reconnects_with_bounded_backoff() -> None:
+    stylesheet = (ROOT / "web" / "panel.css").read_text(encoding="utf-8")
+    script = (ROOT / "web" / "panel.js").read_text(encoding="utf-8")
+
+    assert "prefers-color-scheme: dark" in stylesheet
+    assert "prefers-reduced-motion" in stylesheet
+    assert "Reconectando ao player" in script
+    assert "Math.min(1000 * 2 ** Math.min(playerSocketFailures, 5), 30000)" in script
+    assert "innerHTML" not in script
+
+
 def test_professional_dashboard_routes_and_public_pages_exist() -> None:
     from dashboard import DashboardSettings, create_dashboard_app
 

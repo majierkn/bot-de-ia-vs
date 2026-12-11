@@ -12,6 +12,7 @@ const state = { csrfToken: "", guildId: "", guilds: [], accessLevel: "none" };
 let playerRefreshInFlight = false;
 let playerSocket = null;
 let playerSocketReconnect = null;
+let playerSocketFailures = 0;
 const intentionallyClosedSockets = new WeakSet();
 
 function showNotice(message) {
@@ -197,6 +198,11 @@ function connectPlayerSocket() {
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   const socket = new WebSocket(`${protocol}//${window.location.host}/ws/guilds/${guildId}/player`);
   playerSocket = socket;
+  document.querySelector("#last-updated").textContent = "Conectando ao player…";
+  socket.addEventListener("open", () => {
+    playerSocketFailures = 0;
+    if (state.guildId === guildId) document.querySelector("#last-updated").textContent = "Conexão ao vivo";
+  });
   socket.addEventListener("message", (event) => {
     try {
       const message = JSON.parse(event.data);
@@ -217,7 +223,10 @@ function connectPlayerSocket() {
     if (state.guildId !== guildId || panelContent.hidden) return;
     if ([4401, 4403].includes(event.code)) return;
     playerSocket = null;
-    playerSocketReconnect = window.setTimeout(connectPlayerSocket, 5000);
+    playerSocketFailures += 1;
+    const delay = Math.min(1000 * 2 ** Math.min(playerSocketFailures, 5), 30000);
+    document.querySelector("#last-updated").textContent = "Reconectando ao player…";
+    playerSocketReconnect = window.setTimeout(connectPlayerSocket, delay);
   });
 }
 

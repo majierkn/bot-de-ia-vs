@@ -28,3 +28,8 @@
 - Logs gravam em stdout e em arquivo rotativo de até 10 MB com cinco cópias. A inicialização valida variáveis essenciais e informa o que falta sem imprimir segredos.
 - O painel limita streams WebSocket por servidor/usuário e reduz a frequência de leitura quando o estado não muda.
 
+### Fase 5 — experiência do painel
+
+- O painel respeita o tema claro/escuro do sistema e mostra o estado da conexão ao vivo; a reconexão usa espera progressiva até 30 segundos.
+- A interface mantém layout responsivo, foco visível, mensagens acessíveis e renderização de conteúdo dinâmico via APIs seguras do DOM.
+
