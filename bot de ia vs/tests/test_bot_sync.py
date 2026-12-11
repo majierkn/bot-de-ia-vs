@@ -26,9 +26,10 @@ def test_command_sync_is_skipped_until_forced_or_changed(
         unchanged = await bot.sync_application_commands()
         forced = await bot.sync_application_commands(force=True)
 
-        assert first == (1, True)
+        count = len(bot.tree.get_commands())
+        assert first == (count, True)
         assert unchanged == (0, False)
-        assert forced == (1, True)
+        assert forced == (count, True)
         assert calls == [None, None]
         await bot.close()
 

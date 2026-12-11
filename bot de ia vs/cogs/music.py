@@ -8,7 +8,7 @@ import os
 import random
 import sqlite3
 import time
-from collections import deque
+from collections import OrderedDict, deque
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal, Protocol, cast
 from urllib.parse import urlsplit
@@ -36,6 +36,8 @@ REQUEST_XP = 5
 REQUEST_XP_COOLDOWN_SECONDS = 60
 LISTENING_XP_CHECK_SECONDS = 10
 LISTENING_XP_PER_MINUTE = 1
+AUTOCOMPLETE_CACHE_SECONDS = 30
+AUTOCOMPLETE_CACHE_SIZE = 128
 ALLOWED_MEDIA_HOSTS = (
     "youtube.com",
     "youtu.be",
@@ -309,6 +311,9 @@ class Music(commands.GroupCog, group_name="music", group_description="Reproduç�
 
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
+        self._autocomplete_cache: OrderedDict[tuple[int, str], tuple[float, list[str]]] = OrderedDict()
+        for command in self.__cog_app_commands__:
+            command.guild_only = True
         self.players: dict[int, GuildPlayer] = {}
         self.connect_locks: dict[int, asyncio.Lock] = {}
         self.queue_locks: dict[int, asyncio.Lock] = {}
@@ -485,6 +490,16 @@ class Music(commands.GroupCog, group_name="music", group_description="Reproduç�
             if lines:
                 embed.add_field(name=category, value="\n".join(sorted(lines)), inline=False)
         embed.set_footer(text="Use os comandos no servidor onde o bot está conectado.")
+        embed.add_field(
+            name="Atalhos novos",
+            value=(
+                "`/play` é o atalho de `/music play`; `/queue view`, `/queue shuffle` e "
+                "`/queue clear` são atalhos de fila; `/playlist save`, `/playlist list` e "
+                "`/playlist load` encurtam os nomes antigos. `/music-admin settings` e "
+                "`/music-admin set` configuram o servidor."
+            ),
+            inline=False,
+        )
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
     @staticmethod
@@ -582,6 +597,34 @@ class Music(commands.GroupCog, group_name="music", group_description="Reproduç�
         if not tracks:
             raise MusicError("Essa fonte não retornou faixas reproduzíveis.")
         return tracks
+
+    async def play_suggestions(
+        self,
+        guild_id: int,
+        user: discord.abc.User,
+        query: str,
+    ) -> list[str]:
+        normalized = query.strip()
+        if len(normalized) < 2:
+            return []
+        cache_key = (guild_id, normalized.casefold())
+        now = time.monotonic()
+        cached = self._autocomplete_cache.get(cache_key)
+        if cached is not None and now - cached[0] < AUTOCOMPLETE_CACHE_SECONDS:
+            self._autocomplete_cache.move_to_end(cache_key)
+            return cached[1]
+        try:
+            results = await asyncio.wait_for(
+                self.find_tracks(f"ytsearch5:{normalized}", user), timeout=1.5
+            )
+        except (TimeoutError, asyncio.TimeoutError, MusicError):
+            return []
+        suggestions = list(dict.fromkeys(track.title[:100] for track in results))[:25]
+        self._autocomplete_cache[cache_key] = (now, suggestions)
+        self._autocomplete_cache.move_to_end(cache_key)
+        while len(self._autocomplete_cache) > AUTOCOMPLETE_CACHE_SIZE:
+            self._autocomplete_cache.popitem(last=False)
+        return suggestions
 
     async def _resolve_stream(self, track: Track) -> str:
         try:
@@ -1166,6 +1209,17 @@ class Music(commands.GroupCog, group_name="music", group_description="Reproduç�
                 ephemeral=True,
             )
 
+    @play.autocomplete("query")
+    async def play_query_autocomplete(
+        self,
+        interaction: discord.Interaction[commands.Bot],
+        current: str,
+    ) -> list[app_commands.Choice[str]]:
+        if interaction.guild_id is None:
+            return []
+        suggestions = await self.play_suggestions(interaction.guild_id, interaction.user, current)
+        return [app_commands.Choice(name=value, value=value) for value in suggestions]
+
     @app_commands.command(name="join", description="Entra no seu canal de voz.")
     async def join(self, interaction: discord.Interaction[commands.Bot]) -> None:
         await interaction.response.defer(thinking=True, ephemeral=True)
@@ -1204,7 +1258,8 @@ class Music(commands.GroupCog, group_name="music", group_description="Reproduç�
             member = interaction.user
             if not isinstance(member, discord.Member):
                 raise MusicError("Não foi possível validar seu membro no servidor.")
-            self.ensure_skip_permission(member, player)
+            settings = await self.guild_settings_store.get(interaction.guild_id or 0)
+            self.ensure_skip_permission(member, player, settings)
             await player.skip_async()
             await interaction.response.send_message("Música pulada.", ephemeral=True)
         except MusicError as error:
@@ -1215,7 +1270,8 @@ class Music(commands.GroupCog, group_name="music", group_description="Reproduç�
         try:
             player = await self.player_for_interaction(interaction)
             member = interaction.user
-            if not isinstance(member, discord.Member) or not self.is_dj(member):
+            settings = await self.guild_settings_store.get(interaction.guild_id or 0)
+            if not isinstance(member, discord.Member) or not self.is_dj(member, settings):
                 raise MusicError("Apenas o DJ ou um moderador pode interromper a música.")
             removed = await player.stop_async()
             if interaction.guild_id is not None:
@@ -1234,7 +1290,8 @@ class Music(commands.GroupCog, group_name="music", group_description="Reproduç�
             member = interaction.user
             if guild is None or not isinstance(member, discord.Member):
                 raise MusicError("Este comando precisa ser usado em um servidor.")
-            if not self.is_dj(member):
+            settings = await self.guild_settings_store.get(guild.id)
+            if not self.is_dj(member, settings):
                 raise MusicError("Apenas o DJ ou um moderador pode desconectar o bot.")
             player = self.players.get(guild.id)
             voice = guild.voice_client
@@ -1512,7 +1569,8 @@ class Music(commands.GroupCog, group_name="music", group_description="Reproduç�
         try:
             player = await self.player_for_interaction(interaction)
             member = interaction.user
-            if not isinstance(member, discord.Member) or not self.is_dj(member):
+            settings = await self.guild_settings_store.get(interaction.guild_id or 0)
+            if not isinstance(member, discord.Member) or not self.is_dj(member, settings):
                 raise MusicError("Apenas o DJ ou um moderador pode limpar a fila.")
             removed = player.clear_queue()
             if interaction.guild_id is not None:
@@ -1538,12 +1596,16 @@ class Music(commands.GroupCog, group_name="music", group_description="Reproduç�
                 raise MusicError("Adicione faixas à fila antes de salvar uma playlist.")
             if interaction.guild_id is None:
                 raise MusicError("Este comando precisa ser usado em um servidor.")
+            await interaction.response.defer(ephemeral=True, thinking=True)
             await self.playlists_store.save(interaction.guild_id, interaction.user.id, name, tracks)
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 f"Playlist **{name}** salva com **{len(tracks)}** faixas.", ephemeral=True
             )
         except (MusicError, ValueError) as error:
-            await interaction.response.send_message(str(error), ephemeral=True)
+            if interaction.response.is_done():
+                await interaction.followup.send(str(error), ephemeral=True)
+            else:
+                await interaction.response.send_message(str(error), ephemeral=True)
 
     @app_commands.command(
         name="playlists", description="Lista suas playlists salvas neste servidor."
@@ -1585,12 +1647,12 @@ class Music(commands.GroupCog, group_name="music", group_description="Reproduç�
             if guild is None or interaction.guild_id is None:
                 raise MusicError("Este comando precisa ser usado em um servidor.")
             channel = self._voice_channel_for_user(interaction)
+            await interaction.response.defer(thinking=True)
             entries = await self.playlists_store.get(
                 interaction.guild_id, interaction.user.id, name
             )
             if not entries:
                 raise MusicError("Essa playlist não existe ou está vazia.")
-            await interaction.response.defer(thinking=True)
             tracks: list[Track] = []
             for entry in entries[:MAX_PLAYLIST_SIZE]:
                 resolved = await self.find_tracks(entry.url, interaction.user)
@@ -1608,13 +1670,51 @@ class Music(commands.GroupCog, group_name="music", group_description="Reproduç�
             else:
                 await interaction.response.send_message(str(error), ephemeral=True)
 
+    @loadplaylist.autocomplete("name")
+    async def loadplaylist_name_autocomplete(
+        self,
+        interaction: discord.Interaction[commands.Bot],
+        current: str,
+    ) -> list[app_commands.Choice[str]]:
+        if interaction.guild_id is None:
+            return []
+        entries = await self.playlists_store.list(interaction.guild_id, interaction.user.id)
+        term = current.casefold().strip()
+        return [
+            app_commands.Choice(name=entry.name[:100], value=entry.name[:50])
+            for entry in entries
+            if term in entry.name.casefold()
+        ][:25]
+
     @app_commands.command(
         name="favorite", description="Adiciona ou remove a faixa atual dos favoritos."
     )
-    async def favorite(self, interaction: discord.Interaction[commands.Bot]) -> None:
+    @app_commands.describe(favorite_title="Selecione um favorito para removê-lo")
+    async def favorite(
+        self,
+        interaction: discord.Interaction[commands.Bot],
+        favorite_title: str | None = None,
+    ) -> None:
         try:
             if interaction.guild_id is None:
                 raise MusicError("Este comando precisa ser usado em um servidor.")
+            await interaction.response.defer(ephemeral=True, thinking=True)
+            if favorite_title is not None:
+                entries = await self.favorites_store.list(
+                    interaction.guild_id, interaction.user.id
+                )
+                favorite = next((item for item in entries if item.title == favorite_title), None)
+                if favorite is None:
+                    raise MusicError("Esse favorito não existe mais.")
+                await self.favorites_store.toggle(
+                    interaction.guild_id,
+                    interaction.user.id,
+                    favorite.title,
+                    favorite.url,
+                    favorite.duration,
+                )
+                await interaction.followup.send("Faixa removida dos favoritos.", ephemeral=True)
+                return
             player = self.players.get(interaction.guild_id)
             if player is not None and player.current is not None:
                 player = await self.player_for_interaction(interaction, require_track=True)
@@ -1629,12 +1729,12 @@ class Music(commands.GroupCog, group_name="music", group_description="Reproduç�
                 message = (
                     "Faixa adicionada aos favoritos." if added else "Faixa removida dos favoritos."
                 )
-                await interaction.response.send_message(message, ephemeral=True)
+                await interaction.followup.send(message, ephemeral=True)
                 return
 
             entries = await self.favorites_store.list(interaction.guild_id, interaction.user.id)
             if not entries:
-                await interaction.response.send_message(
+                await interaction.followup.send(
                     "Não há faixa tocando e você ainda não tem favoritos neste servidor.",
                     ephemeral=True,
                 )
@@ -1643,7 +1743,7 @@ class Music(commands.GroupCog, group_name="music", group_description="Reproduç�
                 f"`{index:02}` [{discord.utils.escape_markdown(entry.title)}]({entry.url})"
                 for index, entry in enumerate(entries, start=1)
             ]
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 embed=discord.Embed(
                     title=f"Favoritos de {interaction.user.display_name}",
                     description="\n".join(lines),
@@ -1652,7 +1752,26 @@ class Music(commands.GroupCog, group_name="music", group_description="Reproduç�
                 ephemeral=True,
             )
         except MusicError as error:
-            await interaction.response.send_message(str(error), ephemeral=True)
+            if interaction.response.is_done():
+                await interaction.followup.send(str(error), ephemeral=True)
+            else:
+                await interaction.response.send_message(str(error), ephemeral=True)
+
+    @favorite.autocomplete("favorite_title")
+    async def favorite_title_autocomplete(
+        self,
+        interaction: discord.Interaction[commands.Bot],
+        current: str,
+    ) -> list[app_commands.Choice[str]]:
+        if interaction.guild_id is None:
+            return []
+        entries = await self.favorites_store.list(interaction.guild_id, interaction.user.id)
+        term = current.casefold().strip()
+        return [
+            app_commands.Choice(name=entry.title[:100], value=entry.title[:100])
+            for entry in entries
+            if term in entry.title.casefold()
+        ][:25]
 
     @app_commands.command(name="rank", description="Mostra seu nível e XP de música no servidor.")
     @app_commands.describe(member="Veja o nível de outra pessoa")
@@ -1812,6 +1931,300 @@ class Music(commands.GroupCog, group_name="music", group_description="Reproduç�
                 player.task.cancel()
 
 
+async def _configured_channel_check(interaction: discord.Interaction[commands.Bot]) -> bool:
+    guild = interaction.guild
+    music = interaction.client.get_cog("Music")
+    if guild is None or not isinstance(music, Music):
+        return False
+    settings = await music.guild_settings_store.get(guild.id)
+    if settings.command_channel_id is not None and interaction.channel_id != settings.command_channel_id:
+        if not interaction.response.is_done():
+            await interaction.response.send_message(
+                f"Use os comandos no canal <#{settings.command_channel_id}>.", ephemeral=True
+            )
+        return False
+    return True
+
+
+class PlayAndSyncCommands(commands.Cog):
+    """Atalhos de topo que mantêm os comandos /music compatíveis."""
+
+    def __init__(self, bot: commands.Bot) -> None:
+        self.bot = bot
+        play_command = next(
+            (command for command in self.__cog_app_commands__ if command.name == "play"), None
+        )
+        if play_command is not None:
+            cast(Any, play_command).checks.append(_configured_channel_check)
+
+    @staticmethod
+    async def _owner_check(interaction: discord.Interaction[commands.Bot]) -> bool:
+        return await interaction.client.is_owner(interaction.user)
+
+    @app_commands.command(name="play", description="Busca uma música e adiciona à fila.")
+    @app_commands.guild_only()
+    @app_commands.describe(query="Nome da música ou link de uma fonte compatível")
+    async def play(
+        self,
+        interaction: discord.Interaction[commands.Bot],
+        query: app_commands.Range[str, 1, 300],
+    ) -> None:
+        music = self.bot.get_cog("Music")
+        if not isinstance(music, Music):
+            await interaction.response.send_message("O player ainda não está pronto.", ephemeral=True)
+            return
+        await cast(Any, Music.play.callback)(music, interaction, query)
+
+    @play.autocomplete("query")
+    async def play_autocomplete(
+        self,
+        interaction: discord.Interaction[commands.Bot],
+        current: str,
+    ) -> list[app_commands.Choice[str]]:
+        music = self.bot.get_cog("Music")
+        if not isinstance(music, Music) or interaction.guild_id is None:
+            return []
+        values = await music.play_suggestions(interaction.guild_id, interaction.user, current)
+        return [app_commands.Choice(name=value, value=value) for value in values]
+
+    @app_commands.command(name="sync-commands", description="Força a sincronização dos comandos.")
+    @app_commands.check(_owner_check)
+    async def sync_commands(self, interaction: discord.Interaction[commands.Bot]) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            count, changed = await cast(Any, self.bot).sync_application_commands(force=True)
+            await interaction.followup.send(
+                f"{count} comando(s) sincronizado(s)" if changed else "Os comandos já estão atuais.",
+                ephemeral=True,
+            )
+        except Exception:
+            logger.exception("Falha ao forçar sincronização de comandos.")
+            await interaction.followup.send("Não foi possível sincronizar os comandos.", ephemeral=True)
+
+
+class QueueCommands(commands.GroupCog, group_name="queue", group_description="Gerencie a fila"):
+    def __init__(self, bot: commands.Bot) -> None:
+        self.bot = bot
+        for command in self.__cog_app_commands__:
+            command.guild_only = True
+            cast(Any, command).checks.append(_configured_channel_check)
+
+    def _music(self, interaction: discord.Interaction[commands.Bot]) -> Music | None:
+        music = self.bot.get_cog("Music")
+        return music if isinstance(music, Music) else None
+
+    @app_commands.command(name="view", description="Mostra as próximas músicas da fila.")
+    async def view(
+        self,
+        interaction: discord.Interaction[commands.Bot],
+        page: app_commands.Range[int, 1, 10] = 1,
+    ) -> None:
+        music = self._music(interaction)
+        if music is None:
+            await interaction.response.send_message("O player ainda não está pronto.", ephemeral=True)
+            return
+        await cast(Any, Music.queue.callback)(music, interaction, page)
+
+    @app_commands.command(name="shuffle", description="Embaralha as faixas que aguardam.")
+    async def shuffle(self, interaction: discord.Interaction[commands.Bot]) -> None:
+        music = self._music(interaction)
+        if music is None:
+            await interaction.response.send_message("O player ainda não está pronto.", ephemeral=True)
+            return
+        await cast(Any, Music.shuffle.callback)(music, interaction)
+
+    @app_commands.command(name="clear", description="Limpa a fila; exige DJ ou administrador.")
+    async def clear(self, interaction: discord.Interaction[commands.Bot]) -> None:
+        music = self._music(interaction)
+        if music is None:
+            await interaction.response.send_message("O player ainda não está pronto.", ephemeral=True)
+            return
+        await cast(Any, Music.clear.callback)(music, interaction)
+
+
+class PlaylistCommands(
+    commands.GroupCog, group_name="playlist", group_description="Gerencie suas playlists"
+):
+    def __init__(self, bot: commands.Bot) -> None:
+        self.bot = bot
+        for command in self.__cog_app_commands__:
+            command.guild_only = True
+            cast(Any, command).checks.append(_configured_channel_check)
+
+    def _music(self) -> Music | None:
+        music = self.bot.get_cog("Music")
+        return music if isinstance(music, Music) else None
+
+    @app_commands.command(name="save", description="Salva a fila atual como uma playlist.")
+    async def save(
+        self,
+        interaction: discord.Interaction[commands.Bot],
+        name: app_commands.Range[str, 1, 50],
+    ) -> None:
+        music = self._music()
+        if music is None:
+            await interaction.response.send_message("O player ainda não está pronto.", ephemeral=True)
+            return
+        await cast(Any, Music.saveplaylist.callback)(music, interaction, name)
+
+    @app_commands.command(name="list", description="Lista suas playlists salvas.")
+    async def list_playlists(self, interaction: discord.Interaction[commands.Bot]) -> None:
+        music = self._music()
+        if music is None:
+            await interaction.response.send_message("O player ainda não está pronto.", ephemeral=True)
+            return
+        await cast(Any, Music.playlists.callback)(music, interaction)
+
+    @app_commands.command(name="load", description="Carrega uma playlist na fila.")
+    async def load(
+        self,
+        interaction: discord.Interaction[commands.Bot],
+        name: app_commands.Range[str, 1, 50],
+    ) -> None:
+        music = self._music()
+        if music is None:
+            await interaction.response.send_message("O player ainda não está pronto.", ephemeral=True)
+            return
+        await cast(Any, Music.loadplaylist.callback)(music, interaction, name)
+
+    @load.autocomplete("name")
+    async def load_autocomplete(
+        self,
+        interaction: discord.Interaction[commands.Bot],
+        current: str,
+    ) -> list[app_commands.Choice[str]]:
+        music = self._music()
+        if music is None:
+            return []
+        return await cast(Any, music.loadplaylist_name_autocomplete)(interaction, current)
+
+    @app_commands.command(name="favorite", description="Gerencie a faixa atual e seus favoritos.")
+    async def favorite(
+        self,
+        interaction: discord.Interaction[commands.Bot],
+        favorite_title: str | None = None,
+    ) -> None:
+        music = self._music()
+        if music is None:
+            await interaction.response.send_message("O player ainda não está pronto.", ephemeral=True)
+            return
+        await cast(Any, Music.favorite.callback)(music, interaction, favorite_title)
+
+    @favorite.autocomplete("favorite_title")
+    async def favorite_autocomplete(
+        self,
+        interaction: discord.Interaction[commands.Bot],
+        current: str,
+    ) -> list[app_commands.Choice[str]]:
+        music = self._music()
+        if music is None:
+            return []
+        return await cast(Any, music.favorite_title_autocomplete)(interaction, current)
+
+
+class MusicAdminCommands(
+    commands.GroupCog,
+    group_name="music-admin",
+    group_description="Configurações administrativas do servidor",
+):
+    def __init__(self, bot: commands.Bot) -> None:
+        self.bot = bot
+        for command in self.__cog_app_commands__:
+            cast(Any, command).checks.append(_configured_channel_check)
+
+    @staticmethod
+    async def _deny(interaction: discord.Interaction[commands.Bot], message: str) -> None:
+        if interaction.response.is_done():
+            await interaction.followup.send(message, ephemeral=True)
+        else:
+            await interaction.response.send_message(message, ephemeral=True)
+
+    async def _authorize(
+        self, interaction: discord.Interaction[commands.Bot]
+    ) -> tuple[Music, GuildSettings] | None:
+        if interaction.guild is None or not isinstance(interaction.user, discord.Member):
+            await self._deny(interaction, "Use este comando em um servidor.")
+            return None
+        music = self.bot.get_cog("Music")
+        if not isinstance(music, Music):
+            await self._deny(interaction, "O player ainda não está pronto.")
+            return None
+        configured = await music.guild_settings_store.get(interaction.guild.id)
+        roles = {role.id for role in interaction.user.roles}
+        if not (
+            interaction.user.id == interaction.guild.owner_id
+            or interaction.user.guild_permissions.administrator
+            or roles.intersection(configured.admin_role_ids)
+        ):
+            await self._deny(interaction, "Apenas administradores podem usar este comando.")
+            return None
+        return music, configured
+
+    @app_commands.command(name="settings", description="Exibe as configurações deste servidor.")
+    @app_commands.guild_only()
+    @app_commands.default_permissions(administrator=True)
+    async def settings(self, interaction: discord.Interaction[commands.Bot]) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        access = await self._authorize(interaction)
+        if access is None:
+            return
+        _music, configured = access
+        lines = [f"`{key}`: `{value}`" for key, value in configured.to_dict().items() if key != "guild_id"]
+        await interaction.followup.send("\n".join(lines), ephemeral=True)
+
+    @app_commands.command(name="set", description="Altera uma configuração permitida do servidor.")
+    @app_commands.guild_only()
+    @app_commands.default_permissions(administrator=True)
+    @app_commands.choices(
+        setting=[
+            app_commands.Choice(name="Limite da fila", value="queue_limit"),
+            app_commands.Choice(name="Volume padrão", value="default_volume"),
+            app_commands.Choice(name="Idioma", value="locale"),
+            app_commands.Choice(name="XP", value="xp_enabled"),
+            app_commands.Choice(name="Ranking", value="ranking_enabled"),
+            app_commands.Choice(name="Cargo DJ", value="dj_role_id"),
+            app_commands.Choice(name="Cargo(s) admin", value="admin_role_ids"),
+            app_commands.Choice(name="Canal de comandos", value="command_channel_id"),
+            app_commands.Choice(name="Canal de voz", value="voice_channel_id"),
+            app_commands.Choice(name="Canal de logs", value="log_channel_id"),
+            app_commands.Choice(name="Painel habilitado", value="panel_enabled"),
+            app_commands.Choice(name="Sempre conectado", value="always_on"),
+        ]
+    )
+    async def set_setting(
+        self,
+        interaction: discord.Interaction[commands.Bot],
+        setting: str,
+        value: app_commands.Range[str, 1, 100],
+    ) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        access = await self._authorize(interaction)
+        if access is None:
+            return
+        music, _configured = access
+        try:
+            if setting in {"xp_enabled", "ranking_enabled", "panel_enabled", "always_on"}:
+                if value.casefold() not in {"true", "false", "on", "off"}:
+                    raise ValueError("Use true ou false para esta opção.")
+                parsed: object = value.casefold() in {"true", "on"}
+            elif setting == "locale":
+                if value not in {"pt-BR", "en-US"}:
+                    raise ValueError("O idioma precisa ser pt-BR ou en-US.")
+                parsed = value
+            elif setting == "admin_role_ids":
+                parsed = tuple(int(item.strip()) for item in value.split(",") if item.strip())
+            else:
+                parsed = int(value)
+            guild_id = interaction.guild_id
+            if guild_id is None:
+                raise ValueError("Use este comando em um servidor.")
+            await music.guild_settings_store.update(guild_id, {setting: parsed})
+        except (ValueError, TypeError) as error:
+            await interaction.followup.send(str(error), ephemeral=True)
+            return
+        await interaction.followup.send("Configuração atualizada.", ephemeral=True)
+
+
 class PlaybackControls(discord.ui.View):
     """Botões temporários para controlar a sessão de música."""
 
@@ -1825,7 +2238,10 @@ class PlaybackControls(discord.ui.View):
         try:
             player = await self.cog.player_for_interaction(interaction)
         except MusicError as error:
-            await interaction.response.send_message(str(error), ephemeral=True)
+            if interaction.response.is_done():
+                await interaction.followup.send(str(error), ephemeral=True)
+            else:
+                await interaction.response.send_message(str(error), ephemeral=True)
             return False
         if player is not self.player:
             await interaction.response.send_message(
@@ -1881,7 +2297,8 @@ class PlaybackControls(discord.ui.View):
             )
             return
         try:
-            self.cog.ensure_skip_permission(member, self.player)
+            settings = await self.cog.guild_settings_store.get(self.player.voice.channel.guild.id)
+            self.cog.ensure_skip_permission(member, self.player, settings)
             await self.player.skip_async()
         except MusicError as error:
             await interaction.response.send_message(str(error), ephemeral=True)
@@ -1895,7 +2312,8 @@ class PlaybackControls(discord.ui.View):
         _button: discord.ui.Button[PlaybackControls],
     ) -> None:
         member = interaction.user
-        if not isinstance(member, discord.Member) or not self.cog.is_dj(member):
+        settings = await self.cog.guild_settings_store.get(self.player.voice.channel.guild.id)
+        if not isinstance(member, discord.Member) or not self.cog.is_dj(member, settings):
             await interaction.response.send_message(
                 "Apenas o DJ ou um moderador pode interromper a música.",
                 ephemeral=True,
@@ -1923,3 +2341,7 @@ class PlaybackControls(discord.ui.View):
 
 async def setup(bot: commands.Bot) -> None:
     await bot.add_cog(Music(bot))
+    await bot.add_cog(PlayAndSyncCommands(bot))
+    await bot.add_cog(QueueCommands(bot))
+    await bot.add_cog(PlaylistCommands(bot))
+    await bot.add_cog(MusicAdminCommands(bot))

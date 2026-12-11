@@ -54,6 +54,53 @@ def test_music_group_keeps_discord_command_limit_with_seek() -> None:
     assert "sync" not in names
 
 
+def test_extension_reorganizes_commands_without_removing_music_aliases() -> None:
+    async def exercise() -> None:
+        bot = commands.Bot(command_prefix="!", intents=discord.Intents.none())
+        await bot.load_extension("cogs.music")
+        names = {command.name for command in bot.tree.get_commands()}
+        assert {"music", "play", "queue", "playlist", "music-admin"} <= names
+        assert len(Music.__cog_app_commands__) == 25
+        music_group = bot.tree.get_command("music")
+        assert music_group is not None
+        assert {command.name for command in music_group.commands} >= {"play", "queue", "loadplaylist"}
+        admin_group = bot.tree.get_command("music-admin")
+        assert admin_group is not None
+        assert {command.name for command in admin_group.commands} >= {"settings", "set"}
+        assert all(command.guild_only for command in music_group.commands)
+        admin_settings = next(command for command in admin_group.commands if command.name == "settings")
+        assert admin_settings.default_permissions is not None
+        assert admin_settings.default_permissions.administrator
+        await bot.close()
+
+    asyncio.run(exercise())
+
+
+def test_play_autocomplete_caches_short_search_results() -> None:
+    async def exercise() -> None:
+        bot = commands.Bot(command_prefix="!", intents=discord.Intents.none())
+        music = Music(bot)
+        calls = 0
+
+        async def fake_find_tracks(query, requester):
+            nonlocal calls
+            calls += 1
+            assert query.casefold() == "ytsearch5:midnight city"
+            return [make_track(1), make_track(2)]
+
+        music.find_tracks = fake_find_tracks
+        requester = SimpleNamespace(id=42, display_name="Listener")
+        first = await music.play_suggestions(1, requester, "Midnight City")
+        second = await music.play_suggestions(1, requester, "midnight city")
+
+        assert first == ["1", "2"]
+        assert second == first
+        assert calls == 1
+        await bot.close()
+
+    asyncio.run(exercise())
+
+
 def test_player_actions_share_queue_state() -> None:
     voice = FakeVoiceClient()
     player = GuildPlayer.create(voice)  # type: ignore[arg-type]

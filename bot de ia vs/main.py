@@ -7,11 +7,13 @@ import hashlib
 import json
 import logging
 import os
+import secrets
 import time
 from pathlib import Path
 from typing import Any
 
 import discord
+from discord import app_commands
 from discord.ext import commands
 from dotenv import load_dotenv
 
@@ -24,6 +26,81 @@ logging.basicConfig(
 logger = logging.getLogger("musicbot")
 COMMAND_SYNC_STATE = Path("data/command_sync_state.json")
 
+ENGLISH_COMMAND_TEXT = {
+    "Mostra os comandos de música disponíveis.": "Shows the available music commands.",
+    "Busca uma música ou adiciona um link à fila.": "Searches for a song or adds a link to the queue.",
+    "Entra no seu canal de voz.": "Joins your voice channel.",
+    "Pausa a música atual.": "Pauses the current track.",
+    "Retoma a música pausada.": "Resumes the paused track.",
+    "Pula para a próxima música.": "Skips to the next track.",
+    "Interrompe a música e limpa a fila.": "Stops playback and clears the queue.",
+    "Limpa a fila e sai do canal de voz.": "Clears the queue and leaves voice chat.",
+    "Mostra as próximas músicas da fila.": "Shows upcoming tracks in the queue.",
+    "Exibe a música atual e os controles.": "Shows the current track and playback controls.",
+    "Mostra o estado do player neste servidor.": "Shows the player status for this server.",
+    "Ajusta o volume entre 5% e 100%.": "Sets the volume from 5% to 100%.",
+    "Embaralha as músicas que ainda não tocaram.": "Shuffles the tracks that have not played yet.",
+    "Remove uma posição da fila.": "Removes a position from the queue.",
+    "Remove todas as músicas que ainda não tocaram.": "Removes every track that has not played yet.",
+    "Salva a fila atual como uma playlist.": "Saves the current queue as a playlist.",
+    "Lista suas playlists salvas neste servidor.": "Lists your saved playlists on this server.",
+    "Carrega uma playlist na fila.": "Loads a playlist into the queue.",
+    "Adiciona ou remove a faixa atual dos favoritos.": "Adds or removes the current track from favorites.",
+    "Mostra seu nível e XP de música no servidor.": "Shows your music level and XP on this server.",
+    "Mostra o ranking de XP de música do servidor.": "Shows the server music XP leaderboard.",
+    "Busca uma música e adiciona à fila.": "Searches for a song and adds it to the queue.",
+    "Gerencie a fila": "Manage the queue",
+    "Gerencie suas playlists": "Manage your playlists",
+    "Configurações administrativas do servidor": "Server administration settings",
+    "Exibe as configurações deste servidor.": "Shows this server's settings.",
+    "Altera uma configuração permitida do servidor.": "Changes a configurable server setting.",
+    "Nome da música ou link de uma fonte compatível": "Song name or link from a supported source",
+    "Nome exato da playlist": "Exact playlist name",
+    "Selecione um favorito para removê-lo": "Select a favorite to remove it",
+    "Página da fila": "Queue page",
+}
+
+
+class RitmoTranslator(app_commands.Translator):
+    async def translate(
+        self,
+        string: app_commands.locale_str,
+        locale: discord.Locale,
+        _context: app_commands.TranslationContext,
+    ) -> str | None:
+        if locale is discord.Locale.american_english:
+            return ENGLISH_COMMAND_TEXT.get(str(string))
+        return None
+
+
+class RitmoCommandTree(app_commands.CommandTree):
+    async def on_error(
+        self,
+        interaction: discord.Interaction,
+        error: app_commands.AppCommandError,
+    ) -> None:
+        error_id = secrets.token_hex(4)
+        logger.error(
+            "Erro de comando de aplicativo [%s]",
+            error_id,
+            exc_info=(type(error), error, error.__traceback__),
+        )
+        if isinstance(error, app_commands.CommandOnCooldown):
+            message = f"Aguarde {error.retry_after:.1f}s antes de tentar novamente."
+        elif isinstance(error, app_commands.MissingPermissions):
+            message = "Você não tem permissão para usar este comando."
+        elif isinstance(error, app_commands.CheckFailure):
+            message = "Você não tem permissão para usar este comando."
+        else:
+            message = f"O comando falhou. Informe este código ao suporte: `{error_id}`."
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send(message, ephemeral=True)
+            else:
+                await interaction.response.send_message(message, ephemeral=True)
+        except (discord.NotFound, discord.HTTPException):
+            logger.info("A interação expirou antes da resposta [%s].", error_id)
+
 
 class MusicBot(commands.Bot):
     def __init__(self) -> None:
@@ -35,6 +112,7 @@ class MusicBot(commands.Bot):
             intents=intents,
             help_command=None,
             description="Bot de música com comandos de aplicativo.",
+            tree_cls=RitmoCommandTree,
         )
         self.dashboard_server: Any | None = None
         self.dashboard_task: asyncio.Task[None] | None = None
@@ -43,6 +121,7 @@ class MusicBot(commands.Bot):
 
     async def setup_hook(self) -> None:
         await self.load_extension("cogs.music")
+        await self.tree.set_translator(RitmoTranslator())
         if os.getenv("LAVALINK_ENABLED", "false").strip().lower() == "true":
             from cogs.lavalink_service import LavalinkService, LavalinkSettings
 
