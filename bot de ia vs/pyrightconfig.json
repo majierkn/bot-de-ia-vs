@@ -1,5 +1,6 @@
 {
   "include": ["main.py", "dashboard.py", "cogs", "tests"],
+  "pythonVersion": "3.12",
   "exclude": [".venv", ".venv-repaired", "data", "web", "tests"],
   "venvPath": ".",
   "venv": ".venv-repaired",

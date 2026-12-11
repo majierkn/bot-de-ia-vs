@@ -19,3 +19,12 @@
 
 - O SQLite tornou-se a fonte única de verdade para sessões do dashboard; cada requisição lê a sessão persistida, e logout/expiração invalida sessões também no WebSocket.
 - O unload do cog aguarda as tarefas dos players terminarem; a remoção do bot do servidor ou do canal de voz persiste a fila e encerra a sessão do player.
+
+### Fase 4 — execução leve e operação
+
+- Padronizado Python 3.12; imagem Docker multi-stage com usuário sem privilégios, FFmpeg, Deno e health check. O `.dockerignore` remove segredos, dados, caches, logs e arquivos compactados do contexto.
+- Compose agora oferece perfil `full` (bot + Lavalink) e `lite` (somente bot), com limites configuráveis de CPU e memória e heap Lavalink de 256 MB por padrão.
+- Extraídos os tipos/estado do player para `cogs/player.py`; SQLite usa WAL e espera de lock de 10 segundos, mantendo operações em threads com conexões isoladas.
+- Logs gravam em stdout e em arquivo rotativo de até 10 MB com cinco cópias. A inicialização valida variáveis essenciais e informa o que falta sem imprimir segredos.
+- O painel limita streams WebSocket por servidor/usuário e reduz a frequência de leitura quando o estado não muda.
+

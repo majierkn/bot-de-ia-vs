@@ -9,6 +9,7 @@ import logging
 import os
 import secrets
 import time
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any
 
@@ -19,9 +20,16 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+LOG_FORMAT = "%(asctime)s | %(levelname)s | %(name)s | %(message)s"
+log_path = Path(os.getenv("RITMO_LOG_FILE", "logs/ritmo.log"))
+log_path.parent.mkdir(parents=True, exist_ok=True)
 logging.basicConfig(
     level=logging.INFO,
-    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+    format=LOG_FORMAT,
+    handlers=[
+        logging.StreamHandler(),
+        RotatingFileHandler(log_path, maxBytes=10 * 1024 * 1024, backupCount=5, encoding="utf-8"),
+    ],
 )
 logger = logging.getLogger("musicbot")
 COMMAND_SYNC_STATE = Path("data/command_sync_state.json")
@@ -104,6 +112,29 @@ class RitmoCommandTree(app_commands.CommandTree):
 
 class MusicBot(commands.Bot):
     def __init__(self) -> None:
+        token = os.getenv("DISCORD_TOKEN", "").strip()
+        if not token or token == "cole_o_token_do_bot_aqui":
+            raise RuntimeError("DISCORD_TOKEN não foi definido. Configure o token no arquivo .env.")
+        for key, default, minimum, maximum in (
+            ("WEB_PORT", "8080", 1, 65535),
+        ):
+            raw_value = os.getenv(key, default).strip()
+            try:
+                number = int(raw_value)
+            except ValueError as error:
+                raise RuntimeError(f"{key} deve ser um número entre {minimum} e {maximum}.") from error
+            if not minimum <= number <= maximum:
+                raise RuntimeError(f"{key} deve ser um número entre {minimum} e {maximum}.")
+        if os.getenv("WEB_ENABLED", "false").strip().lower() == "true":
+            required = ("DISCORD_CLIENT_ID", "DISCORD_CLIENT_SECRET", "WEB_SESSION_SECRET")
+            missing = [key for key in required if not os.getenv(key, "").strip()]
+            if missing:
+                raise RuntimeError(f"Painel habilitado sem configuração: {', '.join(missing)}.")
+        if os.getenv("LAVALINK_ENABLED", "false").strip().lower() == "true":
+            required = ("LAVALINK_URI", "LAVALINK_PASSWORD")
+            missing = [key for key in required if not os.getenv(key, "").strip()]
+            if missing:
+                raise RuntimeError(f"Lavalink habilitado sem configuração: {', '.join(missing)}.")
         intents = discord.Intents.none()
         intents.guilds = True
         intents.voice_states = True

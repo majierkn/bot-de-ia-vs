@@ -30,6 +30,7 @@ class MusicQueueStore:
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.database_path, timeout=10)
         connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA busy_timeout=10000")
         return connection
 
     @staticmethod
@@ -53,6 +54,7 @@ class MusicQueueStore:
     def _initialize_sync(self) -> None:
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._connect()) as connection, connection:
+            connection.execute("PRAGMA journal_mode=WAL")
             self._create_table(connection)
 
     async def initialize(self) -> None:

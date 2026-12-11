@@ -42,6 +42,8 @@ SESSION_LIFETIME_SECONDS = 3600
 ALLOW_MANAGE_GUILD_ADMIN = False
 GUILD_ACCESS_CACHE_SECONDS = 45
 WEBSOCKET_ACCESS_RECHECK_SECONDS = 30
+WEBSOCKET_MAX_PER_GUILD = 8
+WEBSOCKET_MAX_PER_USER = 3
 PLAY_REQUESTS_PER_MINUTE = 5
 PLAY_RATE_WINDOW_SECONDS = 60
 MUTATIONS_PER_MINUTE = 30
@@ -350,6 +352,8 @@ async def _member_display_name(
 
 def create_dashboard_app(bot: commands.Bot, settings: DashboardSettings) -> FastAPI:
     session_store = DashboardSessionStore()
+    active_streams: dict[tuple[int, int], int] = {}
+    active_streams_lock = asyncio.Lock()
     audit_store = AuditLogStore()
     access_cache: dict[tuple[int, int], tuple[str, float]] = {}
     request_limits: dict[tuple[str, int], deque[float]] = defaultdict(deque)
@@ -944,8 +948,21 @@ def create_dashboard_app(bot: commands.Bot, settings: DashboardSettings) -> Fast
             await websocket.close(code=4401, reason="Sessão inválida ou expirada")
             return
 
+        stream_key = (guild_id, current.user_id)
+        async with active_streams_lock:
+            guild_stream_count = sum(
+                count for (active_guild_id, _), count in active_streams.items()
+                if active_guild_id == guild_id
+            )
+            user_stream_count = active_streams.get(stream_key, 0)
+            if guild_stream_count >= WEBSOCKET_MAX_PER_GUILD or user_stream_count >= WEBSOCKET_MAX_PER_USER:
+                await websocket.close(code=4429, reason="Limite de conexões atingido")
+                return
+            active_streams[stream_key] = user_stream_count + 1
+
         await websocket.accept()
         previous: str | None = None
+        poll_delay = 1.5
         next_access_check = time.monotonic() + WEBSOCKET_ACCESS_RECHECK_SECONDS
         try:
             while True:
@@ -963,7 +980,10 @@ def create_dashboard_app(bot: commands.Bot, settings: DashboardSettings) -> Fast
                 if serialized != previous:
                     await websocket.send_json({"type": "player", "data": payload})
                     previous = serialized
-                await asyncio.sleep(1.5)
+                    poll_delay = 1.5
+                else:
+                    poll_delay = min(poll_delay * 1.5, 6.0)
+                await asyncio.sleep(poll_delay)
         except WebSocketDisconnect:
             return
         except asyncio.CancelledError:
@@ -971,6 +991,13 @@ def create_dashboard_app(bot: commands.Bot, settings: DashboardSettings) -> Fast
         except Exception:
             logger.exception("Falha no stream WebSocket do servidor %s", guild_id)
             await websocket.close(code=1011, reason="Falha interna")
+        finally:
+            async with active_streams_lock:
+                remaining = active_streams.get(stream_key, 0) - 1
+                if remaining > 0:
+                    active_streams[stream_key] = remaining
+                else:
+                    active_streams.pop(stream_key, None)
 
     @app.get("/api/guilds/{guild_id}/xp")
     async def get_xp(guild_id: int, request: Request) -> dict[str, object]:

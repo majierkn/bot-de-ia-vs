@@ -4,7 +4,7 @@ Bot de música em Python com `discord.py 2.x`, comandos `/music`, fila independe
 
 ## Requisitos
 
-- Python 3.10 ou superior
+- Python 3.12
 - FFmpeg instalado e acessível pelo `PATH`
 - Deno 2.3+ recomendado para resolver desafios JavaScript recentes do YouTube no `yt-dlp`
 - Docker Desktop (opcional, recomendado para o modo Lavalink)
@@ -16,7 +16,7 @@ No Windows, instale Deno com `winget install DenoLand.Deno`. Deno é o runtime J
 ## Instalação
 
 ```powershell
-py -3.14 -m venv .venv
+py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
@@ -65,12 +65,14 @@ Se o YouTube retornar erro de extração no modo FFmpeg, atualize `yt-dlp` com `
 
 ## Lavalink
 
-O projeto inclui `docker-compose.yml` e `application.yml` para Lavalink 4 com os plugins YouTube Source e LavaSrc. O modo é opcional e fica desligado por padrão para preservar uma instalação simples.
+O projeto inclui `docker-compose.yml` e `application.yml` para Lavalink 4 com os plugins YouTube Source e LavaSrc. O modo é opcional e fica desligado por padrão para preservar uma instalação simples. A imagem usa Python 3.12 slim, roda como usuário sem privilégios e inclui FFmpeg e Deno para a extração de áudio do yt-dlp.
 
 1. Instale e inicie o Docker Desktop.
 2. No `.env`, defina `LAVALINK_ENABLED=true` e uma senha forte em `LAVALINK_PASSWORD`.
-3. Suba o nó: `docker compose up -d lavalink`.
+3. Suba bot e nó com o perfil completo: `docker compose --profile full up -d --build`.
 4. Inicie o bot com `python main.py` e confira `/status`.
+
+Para uma instalação menor, sem painel e sem Lavalink, use `docker compose --profile lite up -d --build bot-lite`. Os limites configurados são 300 MB e 1 CPU para o bot; Lavalink recebe 384 MB e 1 CPU, com heap Java de 256 MB. Ajuste `LAVALINK_MEMORY_LIMIT` e `LAVALINK_MAX_HEAP` ao host. São limites declarados, não medições de consumo; Docker não está disponível neste ambiente para medir runtime.
 
 Com Lavalink ativo, a reprodução usa um processo separado, possui reconexão do nó e habilita autoplay e filtros. As fontes Spotify, Apple Music, Deezer e Tidal ficam habilitadas no `application.yml`; preencha as variáveis `LAVASRC_*` no `.env` para buscas, playlists e fontes que exigem credenciais. O bot mantém o fallback FFmpeg quando `LAVALINK_ENABLED=false`. O Docker não é necessário para o modo local.
 
@@ -96,13 +98,13 @@ Com `WEB_ENABLED=true`, use `GET /healthz` no health check do serviço. Ele reto
 
 ### Implantação com Docker Compose
 
-O Compose também pode subir o bot e o Lavalink juntos. Copie `.env.example` para `.env`, preencha o token, as credenciais OAuth do painel e uma senha forte para Lavalink, e execute:
+O Compose sobe bot e Lavalink juntos. Copie `.env.example` para `.env`, preencha o token, as credenciais OAuth do painel e uma senha forte para Lavalink, e execute:
 
 ```bash
-docker compose up -d --build
+docker compose --profile full up -d --build
 ```
 
-O serviço do bot espera o health check do Lavalink antes de iniciar, mantém os dados em `./data` e expõe o painel na porta definida por `WEB_PORT` (8080 por padrão). Para acompanhar a inicialização, use `docker compose logs -f bot lavalink`.
+O serviço do bot espera o health check do Lavalink antes de iniciar; dados e logs ficam em volumes nomeados. Para acompanhar a inicialização, use `docker compose logs -f bot lavalink`.
 
 ### Backup
 

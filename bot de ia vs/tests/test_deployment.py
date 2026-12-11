@@ -18,8 +18,44 @@ def test_compose_defines_healthy_lavalink_dependency_for_bot() -> None:
 def test_container_build_keeps_ffmpeg_fallback_available() -> None:
     dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
 
-    assert "apt-get install -y --no-install-recommends ffmpeg" in dockerfile
+    assert "apt-get install -y --no-install-recommends ca-certificates curl ffmpeg unzip" in dockerfile
     assert 'CMD ["python", "main.py"]' in dockerfile
+    assert "AS builder" in dockerfile
+    assert "USER ritmo" in dockerfile
+    assert "HEALTHCHECK" in dockerfile
+    assert "DENO_VERSION" in dockerfile
+
+
+def test_lite_and_full_profiles_have_small_explicit_resource_limits() -> None:
+    compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+    services = compose["services"]
+
+    assert "lite" in services["bot-lite"]["profiles"]
+    assert services["bot-lite"]["environment"]["LAVALINK_ENABLED"] == "false"
+    assert "full" in services["bot"]["profiles"]
+    assert "full" in services["lavalink"]["profiles"]
+    assert services["lavalink"]["environment"]["_JAVA_OPTIONS"] == "-Xmx${LAVALINK_MAX_HEAP:-256m}"
+    assert services["lavalink"]["mem_limit"] == "${LAVALINK_MEMORY_LIMIT:-384m}"
+    assert services["bot-lite"]["mem_limit"] == "300m"
+    assert services["bot-lite"]["cpus"] == "1.0"
+
+
+def test_python_and_ytdlp_versions_are_consistent_and_build_context_is_clean() -> None:
+    project = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    pyright = (ROOT / "pyrightconfig.json").read_text(encoding="utf-8")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    requirements = (ROOT / "requirements.txt").read_text(encoding="utf-8")
+    dockerignore = (ROOT / ".dockerignore").read_text(encoding="utf-8")
+    dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+
+    assert 'target-version = "py312"' in project
+    assert 'pythonVersion = "3.12"' in project
+    assert '"pythonVersion": "3.12"' in pyright
+    assert "Python 3.12" in readme
+    assert "yt-dlp[default]==2026.12.06" in requirements
+    for entry in (".env", "data/", "__pycache__/", "*.pyc", "*.log"):
+        assert entry in dockerignore
+    assert "python:3.12-slim" in dockerfile
 
 
 def test_professional_dashboard_routes_and_public_pages_exist() -> None:
