@@ -1,0 +1,16 @@
+:root { color-scheme: dark; --ink: #edf7ef; --muted: #a7bbb0; --bg: #102620; --card: #17362e; --lime: #d6ff64; }
+* { box-sizing: border-box; }
+body { margin: 0; background: radial-gradient(circle at 80% 0%, #285244, var(--bg) 42%); color: var(--ink); font-family: "Space Grotesk", system-ui, sans-serif; }
+.docs-shell { max-width: 1120px; margin: 0 auto; padding: 28px 24px 72px; }
+.docs-main { max-width: 1120px; margin: 0 auto; padding: 88px 24px 72px; }
+.docs-main > h1 { max-width: 780px; }
+.docs-lead { max-width: 620px; color: var(--muted); font-size: 1.2rem; line-height: 1.65; }
+.docs-link { display: inline-flex; margin-top: 28px; border: 1px solid var(--lime); border-radius: 999px; padding: 12px 18px; color: var(--lime); text-decoration: none; }
+.docs-header { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+.wordmark { color: var(--ink); font-size: 1.5rem; font-weight: 700; letter-spacing: -.08em; text-decoration: none; }
+.wordmark span { color: var(--lime); }
+nav { display: flex; gap: 22px; } nav a, .docs-card a { color: var(--lime); text-decoration: none; }
+.docs-hero { max-width: 700px; padding: 110px 0 54px; } .eyebrow { color: var(--lime); font: 500 .78rem/1.2 "DM Mono", monospace; letter-spacing: .12em; } h1 { font-size: clamp(3rem, 8vw, 6.5rem); line-height: .94; letter-spacing: -.08em; margin: 18px 0; } .docs-hero p:last-child { color: var(--muted); font-size: 1.2rem; max-width: 560px; }
+.docs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.docs-card, .docs-note { background: rgba(23,54,46,.88); border: 1px solid rgba(214,255,100,.15); border-radius: 18px; padding: 28px; } .docs-card span { color: var(--lime); font: 500 .8rem "DM Mono", monospace; } h2 { margin: 14px 0 10px; font-size: 1.5rem; } .docs-card p, .docs-note p { color: var(--muted); line-height: 1.65; min-height: 78px; } code { color: var(--lime); font-family: "DM Mono", monospace; font-size: .9em; } .docs-note { margin-top: 16px; } .docs-note p { margin-bottom: 0; min-height: 0; }
+@media (max-width: 680px) { .docs-header { align-items: flex-start; } nav { gap: 12px; font-size: .9rem; flex-wrap: wrap; justify-content: flex-end; } .docs-hero, .docs-main { padding-top: 72px; } .docs-grid { grid-template-columns: 1fr; } }

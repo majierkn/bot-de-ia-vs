@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#122c27" />
+    <title>Painel — Ritmo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="panel.css" />
+    <script src="config.js" defer></script>
+    <script src="panel.js" defer></script>
+  </head>
+  <body>
+    <header class="panel-header">
+      <a class="wordmark" href="/" aria-label="Ritmo, site principal">ritmo<span>.</span></a>
+      <div class="account-area">
+        <img class="account-avatar" id="account-avatar" alt="" hidden />
+        <span id="account-name" class="account-name" hidden></span>
+        <button id="logout-button" class="plain-button" type="button" hidden>Sair</button>
+        <a class="back-link" href="/">Voltar ao site <span aria-hidden="true">↗</span></a>
+      </div>
+    </header>
+
+    <main class="panel-main">
+      <section id="login-state" class="login-state" aria-labelledby="login-title" hidden>
+        <p class="eyebrow">RITMO / PAINEL</p>
+        <h1 id="login-title">Sua sala<br />de som.</h1>
+        <p class="login-copy">Entre com o Discord para escolher um servidor e controlar a reprodução.</p>
+        <a class="discord-login" href="/auth/discord">Entrar com Discord <span aria-hidden="true">↗</span></a>
+        <p class="permission-note">Disponível para quem pode gerenciar o servidor. Para controlar a música, entre no mesmo canal de voz que o bot.</p>
+      </section>
+
+      <section id="panel-content" hidden>
+        <div class="panel-title-row">
+          <div>
+            <p class="eyebrow">RITMO / CONTROLE</p>
+            <h1>Painel de música</h1>
+          </div>
+          <label class="server-picker">
+            <span>Servidor</span>
+            <select id="guild-select" aria-label="Escolher servidor"></select>
+          </label>
+          <div class="panel-refresh">
+            <span id="last-updated" aria-live="polite">Aguardando atualização</span>
+            <button id="refresh-button" class="plain-button" type="button">Atualizar</button>
+          </div>
+        </div>
+
+        <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+        <section id="no-guilds" class="empty-state" hidden>
+          <h2>Nenhum servidor disponível</h2>
+          <p>O bot precisa estar em um servidor onde sua conta tenha permissão para gerenciá-lo.</p>
+        </section>
+
+        <div id="panel-workspace" class="panel-workspace" hidden>
+          <aside class="panel-sidebar" aria-label="Navegação do painel">
+            <p class="sidebar-label">FLAVIMUSIC / RITMO</p>
+            <nav class="sidebar-nav">
+              <a class="sidebar-link is-active" href="#dashboard-section">◈ <span>Dashboard</span></a>
+              <a class="sidebar-link" href="#player-section">♫ <span>Music / Player</span></a>
+              <a class="sidebar-link" href="#queue-section">≋ <span>Fila e playlists</span></a>
+              <a class="sidebar-link" href="#stats-section">▥ <span>Estatísticas</span></a>
+              <a class="sidebar-link" data-admin-only href="#settings-section">⚙ <span>Configuração</span></a>
+              <a class="sidebar-link" data-admin-only href="#audit-section">⌁ <span>Logs e auditoria</span></a>
+              <a class="sidebar-link" href="/status">◉ <span>Status</span></a>
+              <a class="sidebar-link" href="/commands">▤ <span>Comandos</span></a>
+            </nav>
+            <div class="sidebar-note"><span>CONTA</span><strong id="sidebar-account-name">Discord</strong><small>Permissões verificadas no servidor</small></div>
+          </aside>
+
+          <div class="panel-sections" id="dashboard-section">
+          <div class="player-column">
+            <article class="now-playing" id="player-section" aria-labelledby="now-playing-title">
+              <div class="player-topline">
+                <p class="eyebrow eyebrow-light">REPRODUÇÃO</p>
+                <span id="connection-state" class="connection-state">Desconectado</span>
+              </div>
+              <div class="track-display">
+                <img id="track-art" class="track-art" alt="Capa da faixa atual" hidden />
+                <div id="track-art-placeholder" class="track-art-placeholder" aria-hidden="true">R</div>
+                <div class="track-copy">
+                  <h2 id="now-playing-title">Nada tocando</h2>
+                  <p id="track-requester">Entre em um canal de voz para começar.</p>
+                  <a id="track-link" class="track-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Abrir origem ↗</a>
+                </div>
+              </div>
+              <div id="track-progress" class="track-progress" hidden>
+                <div class="track-progress-label"><span id="track-position">0:00</span><span id="track-duration">0:00</span></div>
+                <div class="track-progress-bar" role="progressbar" aria-label="Progresso da faixa" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="track-progress-fill"></span></div>
+              </div>
+              <div class="transport" aria-label="Controles de reprodução">
+                <button type="button" data-action="pause" disabled>Pausar</button>
+                <button type="button" data-action="resume" disabled>Retomar</button>
+                <button type="button" data-action="skip" disabled>Pular</button>
+                <button type="button" data-action="stop" disabled>Parar</button>
+                <button type="button" data-action="leave" disabled>Sair da voz</button>
+                <button id="lyrics-button" type="button" disabled>Letras</button>
+              </div>
+              <section id="lyrics-panel" class="lyrics-panel" hidden aria-live="polite">
+                <div class="lyrics-heading"><h3>Letras</h3><button id="lyrics-close" type="button">Fechar</button></div>
+                <pre id="lyrics-content"></pre>
+              </section>
+              <div class="volume-control">
+                <label for="volume-level">Volume <output id="volume-value" for="volume-level">50%</output></label>
+                <input id="volume-level" type="range" min="5" max="100" value="50" disabled />
+              </div>
+            </article>
+
+            <form id="play-form" class="play-form">
+              <label for="track-query">Adicionar à fila</label>
+              <div class="play-input-row">
+                <input id="track-query" name="query" type="search" maxlength="300" placeholder="Nome da música ou link" required />
+                <button class="add-button" type="submit">Adicionar <span aria-hidden="true">+</span></button>
+              </div>
+            </form>
+          </div>
+
+          <section class="queue-section" id="queue-section" aria-labelledby="queue-title">
+            <div class="queue-heading">
+              <div>
+                <p class="eyebrow">PRÓXIMAS FAIXAS</p>
+                <h2 id="queue-title">Fila <span id="queue-count">0</span></h2>
+              </div>
+              <div class="queue-actions">
+                <button id="shuffle-button" class="plain-button" type="button" disabled>Embaralhar</button>
+                <button id="clear-button" class="plain-button" type="button" disabled>Limpar</button>
+              </div>
+            </div>
+            <ol id="queue-list" class="queue-list"></ol>
+            <p id="queue-empty" class="queue-empty">A fila está vazia.</p>
+            <label class="loop-picker">
+              <span>Repetição</span>
+              <select id="loop-mode" disabled>
+                <option value="off">Desativada</option>
+                <option value="track">Faixa atual</option>
+                <option value="queue">Fila inteira</option>
+              </select>
+            </label>
+            <label class="loop-picker">
+              <span>Filtro de áudio</span>
+              <select id="filter-mode" disabled>
+                <option value="off">Desativado</option>
+                <option value="nightcore">Nightcore</option>
+                <option value="vaporwave">Vaporwave</option>
+                <option value="bassboost">Bass boost</option>
+                <option value="karaoke">Karaoke</option>
+              </select>
+            </label>
+            <label class="loop-picker">
+              <span>Autoplay</span>
+              <select id="autoplay-mode" disabled>
+                <option value="disabled">Desativado</option>
+                <option value="partial">Próxima faixa</option>
+                <option value="enabled">Recomendações</option>
+              </select>
+            </label>
+          </section>
+
+            <section class="xp-section" aria-labelledby="xp-title">
+              <div class="xp-overview">
+                <div>
+                  <p class="eyebrow">EXPERIÊNCIA / ESTE SERVIDOR</p>
+                  <h2 id="xp-title">Nível <span id="xp-level">0</span></h2>
+                  <p class="xp-total"><span id="xp-total">0 XP</span><span id="xp-rank">· posição #1</span></p>
+                </div>
+                <div class="xp-progress-copy">
+                  <p><strong id="xp-progress-label">0 de 100 XP</strong><span id="xp-progress-percent">0%</span></p>
+                  <div class="xp-progress" role="progressbar" aria-label="Progresso para o próximo nível" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <span id="xp-progress-bar"></span>
+                  </div>
+                  <p class="xp-next-note">para o próximo nível</p>
+                </div>
+              </div>
+              <div class="xp-leaderboard">
+                <div class="xp-board-heading">
+                  <h3>Quem está no ritmo</h3>
+                  <span>TOP 10</span>
+                </div>
+                <ol id="xp-board-list" class="xp-board-list"></ol>
+                <p id="xp-board-empty" class="xp-board-empty" hidden>Peça uma música para começar seu progresso.</p>
+              </div>
+            </section>
+
+            <section class="history-section" id="history-section" aria-labelledby="history-title">
+              <div class="history-heading">
+                <div>
+                  <p class="eyebrow">MEMÓRIA / ESTE SERVIDOR</p>
+                  <h2 id="history-title">Histórico recente</h2>
+                </div>
+                <span id="history-count">0 faixas</span>
+              </div>
+              <ol id="history-list" class="history-list"></ol>
+              <p id="history-empty" class="history-empty" hidden>Nenhuma faixa foi reproduzida ainda.</p>
+            </section>
+
+            <section class="stats-section" id="stats-section" aria-labelledby="stats-title">
+              <div class="history-heading">
+                <div>
+                  <p class="eyebrow">DADOS / ESTE SERVIDOR</p>
+                  <h2 id="stats-title">Estatísticas</h2>
+                </div>
+              </div>
+              <div class="stats-grid">
+                <div class="stat-card"><span>Reproduções</span><strong id="stats-total-plays">0</strong></div>
+                <div class="stat-card"><span>Faixas únicas</span><strong id="stats-unique-tracks">0</strong></div>
+              </div>
+              <h3 class="popular-title">Mais tocadas</h3>
+              <ol id="popular-list" class="popular-list"></ol>
+              <p id="popular-empty" class="history-empty" hidden>Nenhuma estatística disponível ainda.</p>
+            </section>
+
+            <section class="settings-section" id="settings-section" aria-labelledby="settings-title" data-admin-only hidden>
+              <div class="history-heading">
+                <div>
+                  <p class="eyebrow">ADMINISTRAÇÃO / ESTE SERVIDOR</p>
+                  <h2 id="settings-title">Configurações</h2>
+                </div>
+                <span id="settings-access">Verificando permissão</span>
+              </div>
+              <form id="settings-form" class="settings-form">
+                <label><span>Volume padrão</span><input id="setting-volume" type="number" min="5" max="100" required /></label>
+                <label><span>Limite da fila</span><input id="setting-queue-limit" type="number" min="1" max="100" required /></label>
+                <label><span>Modo de autoplay</span><select id="setting-autoplay"><option value="disabled">Desativado</option><option value="partial">Próxima faixa</option><option value="enabled">Recomendações</option></select></label>
+                <label><span>Modo de repetição</span><select id="setting-loop"><option value="off">Desativado</option><option value="track">Faixa atual</option><option value="queue">Fila inteira</option></select></label>
+                <label><span>Canal de comandos</span><input id="setting-command-channel" type="number" min="1" placeholder="ID opcional" /></label>
+                <label><span>Canal de voz permitido</span><input id="setting-voice-channel" type="number" min="1" placeholder="ID opcional" /></label>
+                <label class="setting-check"><input id="setting-xp" type="checkbox" /> <span>Ativar XP e níveis</span></label>
+                <label class="setting-check"><input id="setting-ranking" type="checkbox" /> <span>Exibir ranking</span></label>
+                <label class="setting-check"><input id="setting-logs" type="checkbox" /> <span>Registrar logs administrativos</span></label>
+                <div class="settings-actions">
+                  <button class="add-button" type="submit">Salvar configurações</button>
+                  <button id="settings-reset" class="plain-button" type="button">Restaurar padrão</button>
+                </div>
+              </form>
+              <div class="audit-heading" id="audit-section"><h3>Atividade administrativa</h3><span>ÚLTIMAS 50 AÇÕES</span></div>
+              <ol id="audit-list" class="audit-list"></ol>
+              <p id="audit-empty" class="history-empty" hidden>Nenhuma alteração registrada ainda.</p>
+            </section>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

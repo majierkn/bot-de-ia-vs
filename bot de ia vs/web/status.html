@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#122c27" />
+    <title>Status — Ritmo</title>
+    <link rel="stylesheet" href="status.css" />
+    <script src="status.js" defer></script>
+  </head>
+  <body>
+    <main class="status-shell">
+      <a class="wordmark" href="/">ritmo<span>.</span></a>
+      <p class="eyebrow">RITMO / STATUS</p>
+      <h1>Saúde dos serviços.</h1>
+      <p class="lead">Acompanhe a disponibilidade do bot e do backend de áudio.</p>
+      <section class="status-card" aria-labelledby="status-title">
+        <div class="status-heading">
+          <div>
+            <p class="eyebrow">ESTADO ATUAL</p>
+            <h2 id="status-title">Verificando…</h2>
+          </div>
+          <span id="checked-at">—</span>
+        </div>
+        <div class="status-grid">
+          <div class="metric"><span>Bot Discord</span><strong id="bot-status">—</strong></div>
+          <div class="metric"><span>Lavalink</span><strong id="lavalink-status">—</strong></div>
+          <div class="metric"><span>Última retomada</span><strong id="lavalink-resumed">—</strong></div>
+          <div class="metric"><span>Backend de áudio</span><strong id="audio-backend">—</strong></div>
+          <div class="metric"><span>Servidores</span><strong id="guild-count">—</strong></div>
+          <div class="metric"><span>Players ativos</span><strong id="player-count">—</strong></div>
+          <div class="metric"><span>Latência</span><strong id="latency-status">—</strong></div>
+          <div class="metric"><span>Uptime</span><strong id="uptime-status">—</strong></div>
+        </div>
+      </section>
+      <button id="refresh-status" type="button">Atualizar status</button>
+      <p class="health-link">Health check para monitoramento: <code>/healthz</code></p>
+      <p id="status-error" class="error" role="status" hidden>Não foi possível consultar o status.</p>
+    </main>
+  </body>
+</html>

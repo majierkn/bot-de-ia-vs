@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#122c27" />
+    <title>Documentação — Ritmo</title>
+    <link rel="stylesheet" href="docs.css" />
+  </head>
+  <body>
+    <main class="docs-shell">
+      <header class="docs-header">
+        <a class="wordmark" href="/">ritmo<span>.</span></a>
+        <nav aria-label="Navegação"><a href="/">Início</a><a href="/status">Status</a><a href="/panel">Painel</a></nav>
+      </header>
+      <section class="docs-hero">
+        <p class="eyebrow">RITMO / DOCUMENTAÇÃO</p>
+        <h1>Comece em poucos minutos.</h1>
+        <p>Guia rápido para instalar, conectar o áudio e aproveitar o painel do bot.</p>
+      </section>
+      <div class="docs-grid">
+        <article class="docs-card"><span>01</span><h2>Adicionar ao servidor</h2><p>Use o botão de convite no início da página e conceda ao bot acesso para ver canais, enviar mensagens, conectar e falar.</p><a href="/">Voltar ao convite ↗</a></article>
+        <article class="docs-card"><span>02</span><h2>Tocar uma faixa</h2><p>Entre em um canal de voz e use <code>/music play</code>. Pesquise por nome ou cole uma URL compatível. A fila é independente em cada servidor.</p><a href="/#comandos">Ver comandos ↗</a></article>
+        <article class="docs-card"><span>03</span><h2>Usar Lavalink</h2><p>Copie <code>.env.example</code> para <code>.env</code>, defina <code>LAVALINK_ENABLED=true</code>, uma senha e suba o serviço com <code>docker compose up -d lavalink</code>.</p><a href="/status">Ver saúde dos serviços ↗</a></article>
+        <article class="docs-card"><span>04</span><h2>Gerenciar pelo painel</h2><p>Com a API web habilitada, o painel permite controlar reprodução, volume, filtros, XP, histórico, estatísticas e playlists do servidor.</p><a href="/panel">Abrir painel ↗</a></article>
+      </div>
+      <section class="docs-note"><h2>Fontes e credenciais</h2><p>O Lavalink habilita YouTube, Spotify, Apple Music, Deezer e Tidal através do LavaSrc. Algumas buscas e playlists exigem as variáveis <code>LAVASRC_*</code> no servidor; nunca coloque client secrets ou tokens no site, no painel ou no JavaScript.</p></section>
+      <section class="docs-note"><h2>Quando usar Lavalink?</h2><p>Para uma comunidade pequena, o modo FFmpeg continua disponível. Para uso contínuo, várias sessões e reconexão mais confiável, Lavalink separa o processamento de áudio do processo do bot.</p></section>
+    </main>
+  </body>
+</html>

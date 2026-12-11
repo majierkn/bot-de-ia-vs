@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Ritmo é um bot de música para Discord com busca, fila por servidor e controles simples."
+    />
+    <meta name="theme-color" content="#122c27" />
+    <title>Ritmo — música no seu Discord</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="config.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="wordmark" href="#inicio" aria-label="Ritmo, início">ritmo<span>.</span></a>
+      <button
+        class="menu-toggle"
+        type="button"
+        aria-expanded="false"
+        aria-controls="site-nav"
+        aria-label="Abrir menu"
+      >
+        <span></span><span></span>
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="Navegação principal">
+        <a href="#sobre">O bot</a>
+        <a href="#recursos">Recursos</a>
+        <a href="#comandos">Comandos</a>
+        <a href="#perguntas">Perguntas</a>
+        <a href="/docs">Docs</a>
+        <a href="/status">Status</a>
+        <a href="/player">Web Player</a>
+        <a data-panel href="http://127.0.0.1:8080/panel">Painel</a>
+        <a class="button button-small button-light" data-invite href="#convite">
+          Adicionar ao Discord <span aria-hidden="true">↗</span>
+        </a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero" id="inicio" aria-labelledby="hero-title">
+        <div class="hero-shade"></div>
+        <div class="hero-content">
+          <p class="eyebrow eyebrow-light"><span class="live-dot"></span> Música para comunidades</p>
+          <h1 id="hero-title">O som da<br />sua comunidade.</h1>
+          <p class="hero-copy">
+            Busca rápida, fila compartilhada e controles no Discord. A conversa continua;
+            a trilha também.
+          </p>
+          <div class="hero-actions">
+            <a class="button button-lime" data-invite href="#convite">
+              Adicionar o Ritmo <span aria-hidden="true">↗</span>
+            </a>
+            <a class="text-link text-link-light" href="#comandos">Explorar comandos <span aria-hidden="true">↓</span></a>
+            <a class="text-link text-link-light" data-panel href="http://127.0.0.1:8080/panel">Abrir painel <span aria-hidden="true">↗</span></a>
+          </div>
+          <p class="hero-note" id="invite-message" hidden></p>
+          <p class="live-status" id="live-status" role="status" aria-live="polite"><span class="status-dot" aria-hidden="true"></span> Verificando status do bot…</p>
+        </div>
+        <div class="hero-art" aria-label="Previa visual do player do Ritmo">
+          <div class="hero-art-glow"></div>
+          <div class="record-card">
+            <div class="record-disc"><span></span></div>
+            <p class="record-label">NOW PLAYING</p>
+            <strong>your community mix</strong>
+            <small>Ritmo · canal de voz</small>
+            <div class="record-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+          <span class="art-note art-note-one" aria-hidden="true">♪</span>
+          <span class="art-note art-note-two" aria-hidden="true">✦</span>
+        </div>
+        <div class="hero-caption" aria-hidden="true">
+          <span>PLAY TOGETHER</span>
+          <span>DISCORD MUSIC BOT · BR</span>
+        </div>
+      </section>
+
+      <section class="signal-bar" aria-label="Resumo do Ritmo">
+        <p>25 comandos de música</p>
+        <span class="signal-mark" aria-hidden="true">✳</span>
+        <p>Uma fila por servidor</p>
+        <span class="signal-mark" aria-hidden="true">✳</span>
+        <p>Controles nativos do Discord</p>
+      </section>
+
+      <section class="live-board section-wrap" aria-labelledby="live-board-title">
+        <div class="live-board-heading">
+          <p class="eyebrow">RITMO / AGORA</p>
+          <h2 id="live-board-title">O som está online.</h2>
+          <p>Indicadores reais do serviço, atualizados automaticamente. Sem números de vitrine.</p>
+        </div>
+        <div class="live-board-grid">
+          <div class="live-metric"><span>Estado</span><strong id="public-status-state">Verificando</strong><small id="public-status-label">Conectando ao serviço</small></div>
+          <div class="live-metric"><span>Servidores</span><strong id="public-status-guilds">—</strong><small>onde o Ritmo está presente</small></div>
+          <div class="live-metric"><span>Players ativos</span><strong id="public-status-players">—</strong><small>salas tocando agora</small></div>
+          <div class="live-metric"><span>Áudio</span><strong id="public-status-backend">—</strong><small id="public-status-latency">latência aguardando</small></div>
+        </div>
+        <a class="live-board-link" href="/status">Ver status completo ↗</a>
+      </section>
+
+      <section class="capabilities section-wrap" id="recursos" aria-labelledby="capabilities-title">
+        <div class="capabilities-intro">
+          <p class="eyebrow">01 / O que vem no Ritmo</p>
+          <h2 id="capabilities-title">Tudo o que a sua sala precisa para continuar tocando.</h2>
+          <p>Uma experiência direta para ouvir junto agora e uma base pronta para crescer com a comunidade.</p>
+        </div>
+        <div class="capability-grid">
+          <article class="capability-card capability-card-featured">
+            <span class="capability-index">01</span>
+            <span class="capability-icon" aria-hidden="true">↗</span>
+            <h3>Lavalink ou FFmpeg</h3>
+            <p>Escolha o backend que faz sentido para o seu ambiente. O bot mantém um fallback local quando Lavalink não está ativo.</p>
+            <span class="capability-tag">estável por padrão</span>
+          </article>
+          <article class="capability-card">
+            <span class="capability-index">02</span>
+            <span class="capability-icon" aria-hidden="true">↝</span>
+            <h3>Fila compartilhada</h3>
+            <p>Todos participam da mesma sessão, com loop, shuffle, autoplay, playlists e histórico por servidor.</p>
+            <span class="capability-tag">feito para grupos</span>
+          </article>
+          <article class="capability-card">
+            <span class="capability-index">03</span>
+            <span class="capability-icon" aria-hidden="true">⌁</span>
+            <h3>Painel de verdade</h3>
+            <p>Veja o player, progrida na faixa, controle a fila, consulte letras e acompanhe a saúde do serviço.</p>
+            <span class="capability-tag">web + Discord</span>
+          </article>
+          <article class="capability-card">
+            <span class="capability-index">04</span>
+            <span class="capability-icon" aria-hidden="true">✦</span>
+            <h3>Comunidade com contexto</h3>
+            <p>XP, ranking, favoritos e playlists persistentes dão continuidade à experiência quando a música termina.</p>
+            <span class="capability-tag">progresso salvo</span>
+          </article>
+        </div>
+      </section>
+
+      <section class="about section-wrap" id="sobre" aria-labelledby="about-title">
+        <div class="section-heading">
+          <p class="eyebrow">02 / O bot</p>
+          <h2 id="about-title">Menos menus.<br /><span>Mais música.</span></h2>
+        </div>
+        <div class="about-copy">
+          <p class="about-lead">
+            O Ritmo transforma um canal de voz em uma escuta compartilhada, sem tirar ninguém
+            da conversa.
+          </p>
+          <div class="feature-list">
+            <article class="feature-row">
+              <span class="feature-number">01</span>
+              <div>
+                <h3>Peça do seu jeito</h3>
+                <p>Busque pelo nome ou envie links compatíveis de YouTube, SoundCloud e serviços de catálogo quando Lavalink estiver ativo.</p>
+              </div>
+              <span class="feature-symbol" aria-hidden="true">↗</span>
+            </article>
+            <article class="feature-row">
+              <span class="feature-number">02</span>
+              <div>
+                <h3>Fila que acompanha o grupo</h3>
+                <p>Embaralhe, repita, remova faixas e veja o que vem a seguir.</p>
+              </div>
+              <span class="feature-symbol" aria-hidden="true">↗</span>
+            </article>
+            <article class="feature-row">
+              <span class="feature-number">03</span>
+              <div>
+                <h3>Feito para o Discord</h3>
+                <p>Comandos de aplicativo e controles rápidos na mensagem da faixa atual.</p>
+              </div>
+              <span class="feature-symbol" aria-hidden="true">↗</span>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="steps section-wrap" aria-labelledby="steps-title">
+        <div class="steps-heading">
+          <p class="eyebrow">03 / Comece em minutos</p>
+          <h2 id="steps-title">Do convite<br /><span>ao primeiro play.</span></h2>
+        </div>
+        <div class="steps-list">
+          <article class="step-item"><span>01</span><div><h3>Adicione ao servidor</h3><p>Use o convite oficial e conceda apenas as permissões necessárias para tocar.</p></div><b aria-hidden="true">↗</b></article>
+          <article class="step-item"><span>02</span><div><h3>Entre em um canal de voz</h3><p>O Ritmo acompanha a sua sala e mantém uma fila independente por comunidade.</p></div><b aria-hidden="true">↝</b></article>
+          <article class="step-item"><span>03</span><div><h3>Peça a próxima música</h3><p>Use <code>/music play</code> e deixe os controles com o grupo ou pelo painel.</p></div><b aria-hidden="true">✦</b></article>
+        </div>
+      </section>
+
+      <section class="commands" id="comandos" aria-labelledby="commands-title">
+        <div class="commands-inner">
+          <div class="commands-heading">
+            <div>
+              <p class="eyebrow eyebrow-light">04 / No Discord</p>
+              <h2 id="commands-title">O próximo som<br />está a um comando.</h2>
+            </div>
+            <label class="command-search">
+              <span>Filtrar comandos</span>
+              <input id="command-search" type="search" placeholder="Ex.: volume" autocomplete="off" />
+              <span class="search-icon" aria-hidden="true">⌕</span>
+            </label>
+          </div>
+          <p class="command-count" id="command-count" aria-live="polite">25 comandos</p>
+          <div class="command-list" id="command-list">
+            <article class="command-row" data-command-row data-search="play tocar buscar música link playlist">
+              <code>/music play</code><p>Busca uma faixa ou adiciona um link à fila.</p>
+              <button class="copy-command" type="button" data-copy-command="/music play" aria-label="Copiar /music play">Copiar</button>
+            </article>
+            <article class="command-row" data-command-row data-search="join entrar voz canal">
+              <code>/music join</code><p>Entra no seu canal de voz.</p>
+              <button class="copy-command" type="button" data-copy-command="/music join" aria-label="Copiar /music join">Copiar</button>
+            </article>
+            <article class="command-row" data-command-row data-search="pause pausar">
+              <code>/music pause</code><p>Pausa a música atual.</p>
+              <button class="copy-command" type="button" data-copy-command="/music pause" aria-label="Copiar /music pause">Copiar</button>
+            </article>
+            <article class="command-row" data-command-row data-search="resume retomar continuar">
+              <code>/music resume</code><p>Retoma a reprodução pausada.</p>
+              <button class="copy-command" type="button" data-copy-command="/music resume" aria-label="Copiar /music resume">Copiar</button>
+            </article>
+            <article class="command-row" data-command-row data-search="skip pular próxima">
+              <code>/music skip</code><p>Pula para a próxima faixa.</p>
+              <button class="copy-command" type="button" data-copy-command="/music skip" aria-label="Copiar /music skip">Copiar</button>
+            </article>
+            <article class="command-row" data-command-row data-search="stop parar limpar fila">
+              <code>/music stop</code><p>Interrompe a reprodução e limpa a fila.</p>
+              <button class="copy-command" type="button" data-copy-command="/music stop" aria-label="Copiar /music stop">Copiar</button>
+            </article>
+            <article class="command-row" data-command-row data-search="leave sair desconectar">
+              <code>/music leave</code><p>Encerra a sessão e sai do canal.</p>
+              <button class="copy-command" type="button" data-copy-command="/music leave" aria-label="Copiar /music leave">Copiar</button>
+            </article>
+            <article class="command-row" data-command-row data-search="queue fila lista página">
+              <code>/music queue</code><p>Mostra as próximas faixas da fila.</p>
+              <button class="copy-command" type="button" data-copy-command="/music queue" aria-label="Copiar /music queue">Copiar</button>
+            </article>
+            <article class="command-row" data-command-row data-search="nowplaying atual tocando controles">
+              <code>/music nowplaying</code><p>Exibe a faixa atual e controles rápidos.</p>
+              <button class="copy-command" type="button" data-copy-command="/music nowplaying" aria-label="Copiar /music nowplaying">Copiar</button>
+            </article>
+            <article class="command-row" data-command-row data-search="volume ajustar som">
+              <code>/music volume</code><p>Ajusta o volume de 5% a 100%.</p>
+              <button class="copy-command" type="button" data-copy-command="/music volume" aria-label="Copiar /music volume">Copiar</button>
+            </article>
+            <article class="command-row" data-command-row data-search="seek avançar voltar posição progresso tempo lavalink">
+              <code>/music seek</code><p>Avança ou volta para uma posição da faixa atual.</p>
+              <button class="copy-command" type="button" data-copy-command="/music seek" aria-label="Copiar /music seek">Copiar</button>
+            </article>
+            <article class="command-row" data-command-row data-search="loop repetir faixa fila">
+              <code>/music loop</code><p>Repete a faixa atual ou a fila inteira.</p>
+              <button class="copy-command" type="button" data-copy-command="/music loop" aria-label="Copiar /music loop">Copiar</button>
+            </article>
+            <article class="command-row" data-command-row data-search="shuffle embaralhar misturar">
+              <code>/music shuffle</code><p>Embaralha as faixas que ainda não tocaram.</p>
+              <button class="copy-command" type="button" data-copy-command="/music shuffle" aria-label="Copiar /music shuffle">Copiar</button>
+            </article>
+            <article class="command-row" data-command-row data-search="remove remover posição faixa">
+              <code>/music remove</code><p>Remove uma posição da fila.</p>
+              <button class="copy-command" type="button" data-copy-command="/music remove" aria-label="Copiar /music remove">Copiar</button>
+            </article>
+            <article class="command-row" data-command-row data-search="clear limpar músicas fila">
+              <code>/music clear</code><p>Remove todas as faixas pendentes.</p>
+              <button class="copy-command" type="button" data-copy-command="/music clear" aria-label="Copiar /music clear">Copiar</button>
+            </article>
+            <article class="command-row" data-command-row data-search="status estado player lavalink conexão">
+              <code>/music status</code><p>Mostra o estado da sessão e da conexão de áudio.</p>
+              <button class="copy-command" type="button" data-copy-command="/music status" aria-label="Copiar /music status">Copiar</button>
+            </article>
+            <article class="command-row" data-command-row data-search="autoplay automática recomendação próxima lavalink">
+              <code>/music autoplay</code><p>Continua a sessão com recomendações quando a fila termina.</p>
+              <button class="copy-command" type="button" data-copy-command="/music autoplay" aria-label="Copiar /music autoplay">Copiar</button>
+            </article>
+            <article class="command-row" data-command-row data-search="filter filtro efeito nightcore vaporwave bassboost karaoke lavalink">
+              <code>/music filter</code><p>Aplica efeitos como nightcore, vaporwave, bass boost ou karaoke.</p>
+              <button class="copy-command" type="button" data-copy-command="/music filter" aria-label="Copiar /music filter">Copiar</button>
+            </article>
+            <article class="command-row" data-command-row data-search="saveplaylist salvar playlist fila">
+              <code>/music saveplaylist</code><p>Salva a fila atual como uma playlist persistente.</p>
+              <button class="copy-command" type="button" data-copy-command="/music saveplaylist" aria-label="Copiar /music saveplaylist">Copiar</button>
+            </article>
+            <article class="command-row" data-command-row data-search="playlists listar playlist salvas">
+              <code>/music playlists</code><p>Lista as playlists salvas neste servidor.</p>
+              <button class="copy-command" type="button" data-copy-command="/music playlists" aria-label="Copiar /music playlists">Copiar</button>
+            </article>
+            <article class="command-row" data-command-row data-search="loadplaylist carregar playlist fila">
+              <code>/music loadplaylist</code><p>Carrega uma playlist persistente para a fila.</p>
+              <button class="copy-command" type="button" data-copy-command="/music loadplaylist" aria-label="Copiar /music loadplaylist">Copiar</button>
+            </article>
+            <article class="command-row" data-command-row data-search="favorite favorito favoritos salvar faixa">
+              <code>/music favorite</code><p>Salva a faixa atual ou consulta seus favoritos.</p>
+              <button class="copy-command" type="button" data-copy-command="/music favorite" aria-label="Copiar /music favorite">Copiar</button>
+            </article>
+            <article class="command-row" data-command-row data-search="help ajuda comandos">
+              <code>/music help</code><p>Abre a lista de comandos no Discord.</p>
+              <button class="copy-command" type="button" data-copy-command="/music help" aria-label="Copiar /music help">Copiar</button>
+            </article>
+            <article class="command-row" data-command-row data-search="rank nível xp experiência perfil">
+              <code>/music rank</code><p>Mostra nível, XP e posição no servidor.</p>
+              <button class="copy-command" type="button" data-copy-command="/music rank" aria-label="Copiar /music rank">Copiar</button>
+            </article>
+            <article class="command-row" data-command-row data-search="leaderboard ranking xp experiência top">
+              <code>/music leaderboard</code><p>Mostra o top 10 de XP do servidor.</p>
+              <button class="copy-command" type="button" data-copy-command="/music leaderboard" aria-label="Copiar /music leaderboard">Copiar</button>
+            </article>
+          </div>
+          <p class="no-results" id="no-results" hidden>Nenhum comando encontrado. Tente outro termo.</p>
+          <p class="copy-status" id="copy-status" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <section class="faq section-wrap" id="perguntas" aria-labelledby="faq-title">
+        <div class="faq-heading">
+          <p class="eyebrow">05 / Antes de dar play</p>
+          <h2 id="faq-title">Boas perguntas.</h2>
+        </div>
+        <div class="faq-list">
+          <details>
+            <summary>Quais fontes de música são compatíveis?</summary>
+            <p>Você pode buscar pelo nome ou usar links do YouTube e SoundCloud. Com Lavalink + LavaSrc, o Ritmo também resolve links de Spotify, Apple Music, Deezer e Tidal. A disponibilidade depende da fonte e do backend ativo.</p>
+          </details>
+          <details>
+            <summary>A fila é compartilhada entre servidores?</summary>
+            <p>Não. Cada servidor mantém sua própria fila e sessão de reprodução.</p>
+          </details>
+          <details>
+            <summary>O que é necessário para tocar?</summary>
+            <p>O bot precisa das permissões de ver canais, enviar mensagens, conectar e falar. A reprodução depende da disponibilidade da fonte.</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="invite-band" id="convite" aria-labelledby="invite-title">
+        <div>
+          <p class="eyebrow eyebrow-light">Sua comunidade, sua trilha</p>
+          <h2 id="invite-title">Dá o play.</h2>
+        </div>
+        <a class="button button-lime" data-invite href="#convite">
+          Adicionar o Ritmo <span aria-hidden="true">↗</span>
+        </a>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <a class="wordmark wordmark-footer" href="#inicio">ritmo<span>.</span></a>
+      <p>Feito para ouvir junto.</p>
+      <nav class="footer-links" aria-label="Links institucionais">
+        <a href="/features">Recursos</a>
+        <a href="/commands">Comandos</a>
+        <a href="/privacy">Privacidade</a>
+        <a href="/terms">Termos</a>
+        <a href="#inicio">Topo ↑</a>
+      </nav>
+    </footer>
+  </body>
+</html>

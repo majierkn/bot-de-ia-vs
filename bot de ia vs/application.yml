@@ -1,0 +1,78 @@
+server:
+  port: 2333
+  address: 0.0.0.0
+
+lavalink:
+  plugins:
+    - dependency: "dev.lavalink.youtube:youtube-plugin:1.18.2"
+    - dependency: "com.github.topi314.lavasrc:lavasrc-plugin:4.8.3"
+    - dependency: "com.github.topi314.lavalyrics:lavalyrics-plugin:1.1.0"
+  server:
+    password: ${LAVALINK_SERVER_PASSWORD}
+    sources:
+      youtube: false
+      soundcloud: true
+      bandcamp: true
+      twitch: true
+      vimeo: true
+      http: true
+      local: false
+    filters:
+      volume: true
+      equalizer: true
+      karaoke: true
+      timescale: true
+      tremolo: true
+      vibrato: true
+      distortion: true
+      rotation: true
+      channelMix: true
+      lowPass: true
+
+# Configuração das fontes extras do LavaSrc. Credenciais são opcionais para
+# alguns links, mas necessárias para buscas e determinadas playlists.
+plugins:
+  lavasrc:
+    providers:
+      - "ytsearch:\"%ISRC%\""
+      - "ytsearch:%QUERY%"
+    sources:
+      spotify: true
+      applemusic: true
+      deezer: true
+      tidal: true
+      youtube: false
+      ytdlp: false
+      yandexmusic: false
+      vkmusic: false
+      qobuz: false
+      jiosaavn: false
+      flowerytts: false
+    lyrics-sources:
+      spotify: false
+      deezer: false
+      youtube: false
+      lrcLib: true
+    spotify:
+      clientId: ${LAVASRC_SPOTIFY_CLIENT_ID:}
+      clientSecret: ${LAVASRC_SPOTIFY_CLIENT_SECRET:}
+      spDc: ${LAVASRC_SPOTIFY_SP_DC:}
+      countryCode: ${LAVASRC_COUNTRY_CODE:BR}
+    applemusic:
+      mediaAPIToken: ${LAVASRC_APPLE_MUSIC_TOKEN:}
+      countryCode: ${LAVASRC_COUNTRY_CODE:BR}
+    deezer:
+      arl: ${LAVASRC_DEEZER_ARL:}
+    tidal:
+      countryCode: ${LAVASRC_COUNTRY_CODE:BR}
+      token: ${LAVASRC_TIDAL_TOKEN:}
+  lavalyrics:
+    sources:
+      - spotify
+      - youtube
+      - deezer
+
+logging:
+  level:
+    root: INFO
+    lavalink: INFO
