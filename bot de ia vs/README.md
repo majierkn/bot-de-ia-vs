@@ -35,7 +35,7 @@ python main.py
 
 ## Comandos
 
-- `/play` é o atalho de reprodução principal; `/music play` continua disponível para compatibilidade. `/queue view|shuffle|clear` e `/playlist save|list|load` organizam as ações sem remover os comandos antigos `/music queue`, `/music shuffle`, `/music clear`, `/music saveplaylist`, `/music playlists` e `/music loadplaylist`.
+- `/play` é o atalho de reprodução principal; `/music play` continua disponível para compatibilidade. `/queue view|shuffle|clear|move|jump|remove` organiza a fila: `move` e `jump` exigem DJ/admin, e `remove` aceita posições separadas por vírgula. `/playlist save|list|load` mantém os atalhos existentes.
 - `/music-admin settings` exibe a configuração do servidor e `/music-admin set` altera fila, volume, idioma, cargos e opções de XP. O Discord exibe esses comandos para administradores por padrão e o bot valida também proprietário e cargos configurados.
 - `/sync-commands` força a sincronização e está disponível somente ao proprietário do bot.
 - `/music play` busca pelo nome ou toca links do YouTube e SoundCloud; com Lavalink + LavaSrc, também pode resolver Spotify, Apple Music, Deezer e Tidal. Playlists são limitadas a 25 faixas por solicitação.

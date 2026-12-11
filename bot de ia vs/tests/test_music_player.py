@@ -64,6 +64,9 @@ def test_extension_reorganizes_commands_without_removing_music_aliases() -> None
         music_group = bot.tree.get_command("music")
         assert music_group is not None
         assert {command.name for command in music_group.commands} >= {"play", "queue", "loadplaylist"}
+        queue_group = bot.tree.get_command("queue")
+        assert queue_group is not None
+        assert {command.name for command in queue_group.commands} >= {"move", "jump", "remove"}
         admin_group = bot.tree.get_command("music-admin")
         assert admin_group is not None
         assert {command.name for command in admin_group.commands} >= {"settings", "set"}

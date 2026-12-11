@@ -1837,6 +1837,87 @@ class QueueCommands(commands.GroupCog, group_name="queue", group_description="Ge
             return
         await cast(Any, Music.clear.callback)(music, interaction)
 
+    @app_commands.command(name="move", description="Move uma faixa para outra posição da fila.")
+    @app_commands.describe(position="Posição atual", destination="Nova posição")
+    async def move(
+        self,
+        interaction: discord.Interaction[commands.Bot],
+        position: app_commands.Range[int, 1, 100],
+        destination: app_commands.Range[int, 1, 100],
+    ) -> None:
+        music = self._music(interaction)
+        if music is None or not isinstance(interaction.user, discord.Member):
+            await interaction.response.send_message("Não foi possível iniciar o player.", ephemeral=True)
+            return
+        try:
+            await music.require_dj(interaction.user)
+            player = await music.player_for_interaction(interaction)
+            track = player.move_in_queue(position, destination)
+            await music.persist_queue(interaction.guild_id or 0, player)
+            await music.refresh_now_playing(player)
+        except MusicError as error:
+            await interaction.response.send_message(str(error), ephemeral=True)
+            return
+        await interaction.response.send_message(
+            f"{track.title} foi movida para a posição {destination}.", ephemeral=True
+        )
+
+    @app_commands.command(name="jump", description="Toca uma faixa da fila em seguida; exige DJ.")
+    @app_commands.describe(position="Posição da faixa que deve tocar em seguida")
+    async def jump(
+        self,
+        interaction: discord.Interaction[commands.Bot],
+        position: app_commands.Range[int, 1, 100],
+    ) -> None:
+        music = self._music(interaction)
+        if music is None or not isinstance(interaction.user, discord.Member):
+            await interaction.response.send_message("Não foi possível iniciar o player.", ephemeral=True)
+            return
+        try:
+            await music.require_dj(interaction.user)
+            player = await music.player_for_interaction(interaction)
+            track = player.jump_to_queue_position(position)
+            if player.current is not None:
+                await player.skip_async()
+            await music.persist_queue(interaction.guild_id or 0, player)
+            await music.refresh_now_playing(player)
+        except MusicError as error:
+            await interaction.response.send_message(str(error), ephemeral=True)
+            return
+        await interaction.response.send_message(
+            f"{track.title} vai tocar em seguida.", ephemeral=True
+        )
+
+    @app_commands.command(name="remove", description="Remove várias posições da fila; exige DJ.")
+    @app_commands.describe(positions="Posições separadas por vírgula, por exemplo: 1,3,5")
+    async def remove_many(
+        self,
+        interaction: discord.Interaction[commands.Bot],
+        positions: app_commands.Range[str, 1, 300],
+    ) -> None:
+        music = self._music(interaction)
+        if music is None or not isinstance(interaction.user, discord.Member):
+            await interaction.response.send_message("Não foi possível iniciar o player.", ephemeral=True)
+            return
+        try:
+            parsed = [int(value.strip()) for value in positions.split(",")]
+            await music.require_dj(interaction.user)
+            player = await music.player_for_interaction(interaction)
+            removed = player.remove_many_from_queue(parsed)
+            await music.persist_queue(interaction.guild_id or 0, player)
+            await music.refresh_now_playing(player)
+        except ValueError:
+            await interaction.response.send_message(
+                "Informe apenas posições numéricas separadas por vírgula.", ephemeral=True
+            )
+            return
+        except MusicError as error:
+            await interaction.response.send_message(str(error), ephemeral=True)
+            return
+        await interaction.response.send_message(
+            f"{len(removed)} faixa(s) removida(s) da fila.", ephemeral=True
+        )
+
 
 class PlaylistCommands(
     commands.GroupCog, group_name="playlist", group_description="Gerencie suas playlists"
