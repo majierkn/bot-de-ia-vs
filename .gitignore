@@ -1,0 +1,12 @@
+.env
+.venv/
+.venv-*/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+data/*.sqlite3
+data/*.sqlite3-shm
+data/*.sqlite3-wal
+data/command_sync_state.json

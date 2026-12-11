@@ -1,0 +1,9 @@
+{
+  "include": ["main.py", "dashboard.py", "cogs", "tests"],
+  "exclude": [".venv", ".venv-repaired", "data", "web", "tests"],
+  "venvPath": ".",
+  "venv": ".venv-repaired",
+  "typeCheckingMode": "basic",
+  "reportMissingTypeStubs": "none",
+  "reportMissingModuleSource": "none"
+}

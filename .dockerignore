@@ -1,0 +1,13 @@
+.env
+.venv
+.venv-repaired
+__pycache__
+*.py[cod]
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.git
+.gitignore
+data/*.sqlite3
+data/*.json
+plugins
