@@ -725,6 +725,18 @@ select:focus-visible {
   font-size: 11px;
 }
 
+.queue-item-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.queue-item-controls .queue-remove {
+  max-width: 160px;
+  white-space: normal;
+}
+
 .queue-empty {
   border-top: 1px solid var(--line);
   margin: 0;

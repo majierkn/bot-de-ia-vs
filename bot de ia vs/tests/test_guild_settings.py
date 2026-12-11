@@ -48,6 +48,24 @@ def test_guild_settings_reject_unknown_fields_and_reset(tmp_path) -> None:
     asyncio.run(exercise())
 
 
+def test_concurrent_settings_updates_preserve_both_changes(tmp_path) -> None:
+    async def exercise() -> None:
+        store = GuildSettingsStore(tmp_path / "settings.sqlite3")
+        await store.initialize()
+        await store.get(42)
+
+        await asyncio.gather(
+            store.update(42, {"default_volume": 75}),
+            store.update(42, {"queue_limit": 40}),
+        )
+
+        final = await store.get(42)
+        assert final.default_volume == 75
+        assert final.queue_limit == 40
+
+    asyncio.run(exercise())
+
+
 def test_audit_log_is_ordered_and_limited(tmp_path) -> None:
     async def exercise() -> None:
         store = AuditLogStore(tmp_path / "audit.sqlite3")

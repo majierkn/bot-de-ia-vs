@@ -293,12 +293,17 @@ class ControlRequest(BaseModel):
         "shuffle",
         "clear",
         "remove",
+        "remove_many",
+        "move",
+        "jump",
         "loop",
         "filter",
         "autoplay",
         "seek",
     ]
     position: int | None = Field(default=None, ge=1, le=100)
+    destination: int | None = Field(default=None, ge=1, le=100)
+    positions: list[int] | None = Field(default=None, min_length=1, max_length=100)
     position_seconds: int | None = Field(default=None, ge=0, le=86400)
     loop_mode: Literal["off", "track", "queue"] | None = None
     filter_mode: Literal["off", "nightcore", "vaporwave", "bassboost", "karaoke"] | None = None
@@ -1089,7 +1094,7 @@ def create_dashboard_app(bot: commands.Bot, settings: DashboardSettings) -> Fast
             raise HTTPException(status_code=409, detail="Não há uma sessão de música ativa.")
         _voice_channel(guild, current, music, player)
 
-        if payload.action in {"stop", "clear", "leave"}:
+        if payload.action in {"stop", "clear", "leave", "remove_many", "move", "jump"}:
             member = await _member_for_session(guild, current)
             settings_value = await music.guild_settings_store.get(guild_id)
             access = await _resolve_request_access(request, guild, current)
@@ -1132,6 +1137,20 @@ def create_dashboard_app(bot: commands.Bot, settings: DashboardSettings) -> Fast
                 if payload.position is None:
                     raise MusicError("Informe a posição da faixa.")
                 player.remove_from_queue(payload.position)
+            elif payload.action == "remove_many":
+                if payload.positions is None:
+                    raise MusicError("Informe as posições das faixas.")
+                player.remove_many_from_queue(payload.positions)
+            elif payload.action == "move":
+                if payload.position is None or payload.destination is None:
+                    raise MusicError("Informe a posição atual e a nova posição da faixa.")
+                player.move_in_queue(payload.position, payload.destination)
+            elif payload.action == "jump":
+                if payload.position is None:
+                    raise MusicError("Informe a posição da faixa que deseja tocar em seguida.")
+                player.jump_to_queue_position(payload.position)
+                if player.current is not None:
+                    await player.skip_async()
             elif payload.action == "loop":
                 if payload.loop_mode is None:
                     raise MusicError("Escolha um modo de repetição.")

@@ -139,6 +139,30 @@ class GuildPlayer:
         self.queue = deque(tracks)
         return track
 
+    def jump_to_queue_position(self, position: int) -> Track:
+        """Move uma faixa para o início da fila sem descartar as demais."""
+        if position < 1 or position > len(self.queue):
+            raise MusicError("Não existe uma música nessa posição da fila.")
+        tracks = list(self.queue)
+        selected = tracks.pop(position - 1)
+        self.queue = deque([selected, *tracks])
+        return selected
+
+    def remove_many_from_queue(self, positions: list[int]) -> list[Track]:
+        """Remove posições únicas em uma única alteração, preservando a ordem do retorno."""
+        if not positions:
+            raise MusicError("Informe pelo menos uma posição para remover.")
+        if len(set(positions)) != len(positions):
+            raise MusicError("As posições para remover não podem se repetir.")
+        if any(position < 1 or position > len(self.queue) for position in positions):
+            raise MusicError("Uma ou mais posições não existem na fila.")
+        tracks = list(self.queue)
+        removed = [tracks[position - 1] for position in sorted(positions)]
+        for position in sorted(positions, reverse=True):
+            tracks.pop(position - 1)
+        self.queue = deque(tracks)
+        return removed
+
     def set_loop_mode(self, mode: Literal["off", "track", "queue"]) -> None:
         self.loop_mode = mode
 

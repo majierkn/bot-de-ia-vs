@@ -108,6 +108,8 @@ O serviço do bot espera o health check do Lavalink antes de iniciar; dados e lo
 
 ### Backup
 
+No player do painel, pessoas no canal de voz podem remover uma faixa da fila. Reordenar ou tocar uma faixa específica em seguida exige cargo DJ ou administração do servidor. Alterações concorrentes nas configurações são aplicadas em transações SQLite para evitar que uma solicitação sobrescreva campos modificados por outra.
+
 Crie um backup consistente do SQLite antes de atualizar ou mover o serviço:
 
 ```powershell

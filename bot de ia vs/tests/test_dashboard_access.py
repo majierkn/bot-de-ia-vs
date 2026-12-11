@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 import dashboard
 from cogs.guild_settings_store import GuildSettings
-from dashboard import DashboardSettings, create_dashboard_app
+from dashboard import ControlRequest, DashboardSettings, create_dashboard_app
 
 
 class StubResponse:
@@ -21,6 +21,12 @@ class StubResponse:
 
     def json(self) -> object:
         return self.value
+
+
+def test_dashboard_queue_control_requests_validate_positions() -> None:
+    assert ControlRequest(action="move", position=2, destination=1).destination == 1
+    assert ControlRequest(action="remove_many", positions=[1, 3]).positions == [1, 3]
+    assert ControlRequest(action="jump", position=4).position == 4
 
 
 class StubDiscordClient:

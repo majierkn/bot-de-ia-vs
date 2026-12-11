@@ -1,5 +1,11 @@
 # Changelog
 
+## Evolução V2 — correções transacionais e controle da fila
+
+- Configurações do servidor agora são atualizadas e resetadas em uma transação SQLite, evitando perda de alterações concorrentes; leituras não repetem DDL.
+- O player e a API autenticada do painel suportam remoção de múltiplas posições, reordenação e tocar uma faixa escolhida em seguida. Essas operações de gerenciamento exigem DJ ou admin.
+- Adicionados testes de concorrência para configurações, operações da fila e validação dos novos payloads; o painel oferece ações de reordenação e reprodução da faixa selecionada.
+
 ## 2026-12-11
 
 ### Fase 1 — dashboard e permissões

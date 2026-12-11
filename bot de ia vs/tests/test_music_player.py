@@ -244,6 +244,19 @@ def test_player_queue_limit_and_remove_validation() -> None:
         player.remove_from_queue(101)
 
 
+def test_queue_move_jump_and_multi_remove_preserve_order() -> None:
+    player = GuildPlayer.create(FakeVoiceClient())  # type: ignore[arg-type]
+    player.enqueue([make_track(number) for number in range(1, 6)])
+
+    assert player.jump_to_queue_position(4).title == "4"
+    assert [track.title for track in player.queue] == ["4", "1", "2", "3", "5"]
+    assert [track.title for track in player.remove_many_from_queue([2, 4])] == ["1", "3"]
+    assert [track.title for track in player.queue] == ["4", "2", "5"]
+
+    with pytest.raises(MusicError, match="repetir"):
+        player.remove_many_from_queue([1, 1])
+
+
 def test_validate_query_matches_configured_source_hosts() -> None:
     for host in (
         "youtube.com",

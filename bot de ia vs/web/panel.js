@@ -102,7 +102,22 @@ function renderQueue(queue) {
     removeButton.dataset.removePosition = String(index + 1);
     removeButton.textContent = "Remover";
     removeButton.setAttribute("aria-label", `Remover ${track.title} da fila`);
-    row.append(position, metadata, removeButton);
+    const controls = document.createElement("div");
+    controls.className = "queue-item-controls";
+    const moveButton = document.createElement("button");
+    moveButton.className = "queue-remove";
+    moveButton.type = "button";
+    moveButton.dataset.queueMove = String(index + 1);
+    moveButton.textContent = "Mover para o início";
+    moveButton.setAttribute("aria-label", `Mover ${track.title} para o início da fila`);
+    const jumpButton = document.createElement("button");
+    jumpButton.className = "queue-remove";
+    jumpButton.type = "button";
+    jumpButton.dataset.queueJump = String(index + 1);
+    jumpButton.textContent = "Tocar em seguida";
+    jumpButton.setAttribute("aria-label", `Tocar ${track.title} em seguida`);
+    controls.append(moveButton, jumpButton, removeButton);
+    row.append(position, metadata, controls);
     queueList.append(row);
   });
 }
@@ -512,9 +527,16 @@ document.querySelector(".track-progress-bar").addEventListener("click", (event) 
 });
 
 queueList.addEventListener("click", (event) => {
-  const button = event.target.closest("[data-remove-position]");
-  if (button) {
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  const button = target.closest("[data-remove-position], [data-queue-move], [data-queue-jump]");
+  if (!button) return;
+  if (button.hasAttribute("data-remove-position")) {
     submitControl({ action: "remove", position: Number(button.dataset.removePosition) });
+  } else if (button.hasAttribute("data-queue-move")) {
+    submitControl({ action: "move", position: Number(button.dataset.queueMove), destination: 1 });
+  } else {
+    submitControl({ action: "jump", position: Number(button.dataset.queueJump) });
   }
 });
 

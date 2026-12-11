@@ -108,15 +108,16 @@ class GuildSettingsStore:
 
     def _get_sync(self, guild_id: int) -> GuildSettings:
         with self._connect() as connection:
-            self._create_table(connection)
+            connection.execute(
+                "INSERT INTO guild_settings (guild_id) VALUES (?) ON CONFLICT(guild_id) DO NOTHING",
+                (guild_id,),
+            )
             row = connection.execute(
                 "SELECT * FROM guild_settings WHERE guild_id = ?", (guild_id,)
             ).fetchone()
             if row is not None:
                 return self._from_row(row)
-            settings = GuildSettings(guild_id=guild_id)
-            self._save_sync(settings)
-            return settings
+            raise RuntimeError("Não foi possível carregar as configurações do servidor.")
 
     async def get(self, guild_id: int) -> GuildSettings:
         return await asyncio.to_thread(self._get_sync, guild_id)
@@ -124,8 +125,14 @@ class GuildSettingsStore:
     def _save_sync(self, settings: GuildSettings) -> None:
         roles = ",".join(str(value) for value in settings.admin_role_ids)
         with self._connect() as connection:
-            self._create_table(connection)
-            connection.execute(
+            self._write_settings(connection, settings, roles)
+
+    @staticmethod
+    def _write_settings(
+        connection: sqlite3.Connection, settings: GuildSettings, roles: str | None = None
+    ) -> None:
+        role_text = roles if roles is not None else ",".join(map(str, settings.admin_role_ids))
+        connection.execute(
                 """
                 INSERT INTO guild_settings (
                     guild_id, command_channel_id, voice_channel_id, dj_role_id,
@@ -156,7 +163,7 @@ class GuildSettingsStore:
                     settings.command_channel_id,
                     settings.voice_channel_id,
                     settings.dj_role_id,
-                    roles,
+                    role_text,
                     settings.default_volume,
                     settings.autoplay_mode,
                     settings.loop_mode,
@@ -172,13 +179,30 @@ class GuildSettingsStore:
                 ),
             )
 
+    def _update_sync(
+        self, guild_id: int, changes: dict[str, Any]
+    ) -> tuple[GuildSettings, GuildSettings]:
+        with self._connect() as connection:
+            connection.execute(
+                "INSERT INTO guild_settings (guild_id) VALUES (?) ON CONFLICT(guild_id) DO NOTHING",
+                (guild_id,),
+            )
+            row = connection.execute(
+                "SELECT * FROM guild_settings WHERE guild_id = ?", (guild_id,)
+            ).fetchone()
+            if row is None:
+                raise RuntimeError("Não foi possível carregar as configurações do servidor.")
+            current = self._from_row(row)
+            updated = replace(current, **changes)
+            self._write_settings(connection, updated)
+            return current, updated
+
     async def save(self, settings: GuildSettings) -> None:
         await asyncio.to_thread(self._save_sync, settings)
 
     async def update(
         self, guild_id: int, changes: dict[str, Any]
     ) -> tuple[GuildSettings, GuildSettings]:
-        current = await self.get(guild_id)
         allowed = {field.name for field in fields(GuildSettings) if field.name != "guild_id"}
         unknown = set(changes) - allowed
         if unknown:
@@ -188,12 +212,23 @@ class GuildSettingsStore:
             normalized["admin_role_ids"] = tuple(
                 int(value) for value in normalized["admin_role_ids"]
             )
-        updated = replace(current, **normalized)
-        await self.save(updated)
-        return current, updated
+        return await asyncio.to_thread(self._update_sync, guild_id, normalized)
 
     async def reset(self, guild_id: int) -> tuple[GuildSettings, GuildSettings]:
-        current = await self.get(guild_id)
-        updated = GuildSettings(guild_id=guild_id)
-        await self.save(updated)
-        return current, updated
+        return await asyncio.to_thread(self._reset_sync, guild_id)
+
+    def _reset_sync(self, guild_id: int) -> tuple[GuildSettings, GuildSettings]:
+        with self._connect() as connection:
+            connection.execute(
+                "INSERT INTO guild_settings (guild_id) VALUES (?) ON CONFLICT(guild_id) DO NOTHING",
+                (guild_id,),
+            )
+            row = connection.execute(
+                "SELECT * FROM guild_settings WHERE guild_id = ?", (guild_id,)
+            ).fetchone()
+            if row is None:
+                raise RuntimeError("Não foi possível carregar as configurações do servidor.")
+            current = self._from_row(row)
+            updated = GuildSettings(guild_id=guild_id)
+            self._write_settings(connection, updated)
+            return current, updated
