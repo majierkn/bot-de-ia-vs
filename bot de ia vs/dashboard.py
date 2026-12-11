@@ -234,6 +234,32 @@ class DashboardSessionStore:
     async def delete(self, session_id: str) -> None:
         await asyncio.to_thread(self._delete_sync, session_id)
 
+    def _get_sync(self, session_id: str) -> DashboardSession | None:
+        self.database_path.parent.mkdir(parents=True, exist_ok=True)
+        with closing(self._connect()) as connection, connection:
+            self._create_table(connection)
+            row = connection.execute(
+                "SELECT * FROM dashboard_sessions WHERE session_id = ? AND expires_at > ?",
+                (session_id, time.time()),
+            ).fetchone()
+        if row is None:
+            return None
+        return DashboardSession(
+            user_id=int(row["user_id"]),
+            username=str(row["username"]),
+            display_name=str(row["display_name"]),
+            avatar_url=row["avatar_url"],
+            csrf_token=str(row["csrf_token"]),
+            guilds={
+                int(guild_id): str(name)
+                for guild_id, name in json.loads(row["guilds_json"]).items()
+            },
+            expires_at=float(row["expires_at"]),
+        )
+
+    async def get(self, session_id: str) -> DashboardSession | None:
+        return await asyncio.to_thread(self._get_sync, session_id)
+
     def _delete_expired_sync(self, now: float) -> None:
         with closing(self._connect()) as connection, connection:
             connection.execute(
@@ -323,7 +349,6 @@ async def _member_display_name(
 
 
 def create_dashboard_app(bot: commands.Bot, settings: DashboardSettings) -> FastAPI:
-    sessions: dict[str, DashboardSession] = {}
     session_store = DashboardSessionStore()
     audit_store = AuditLogStore()
     access_cache: dict[tuple[int, int], tuple[str, float]] = {}
@@ -331,7 +356,7 @@ def create_dashboard_app(bot: commands.Bot, settings: DashboardSettings) -> Fast
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        sessions.update(await session_store.load())
+        await session_store.load()
         await audit_store.initialize()
         music = bot.get_cog("Music")
         if isinstance(music, Music):
@@ -348,12 +373,10 @@ def create_dashboard_app(bot: commands.Bot, settings: DashboardSettings) -> Fast
         https_only=settings.secure_cookie,
     )
 
-    def _session(request: Request | WebSocket) -> DashboardSession:
+    async def _session(request: Request | WebSocket) -> DashboardSession:
         session_id = request.session.get("sid")
-        current = sessions.get(session_id) if isinstance(session_id, str) else None
-        if current is None or current.expires_at <= time.time():
-            if isinstance(session_id, str):
-                sessions.pop(session_id, None)
+        current = await session_store.get(session_id) if isinstance(session_id, str) else None
+        if current is None:
             request.session.clear()
             raise HTTPException(status_code=401, detail="Entre com sua conta Discord.")
         return current
@@ -374,7 +397,7 @@ def create_dashboard_app(bot: commands.Bot, settings: DashboardSettings) -> Fast
         *,
         require_admin: bool = False,
     ) -> tuple[DashboardSession, discord.Guild]:
-        current = _session(request)
+        current = await _session(request)
         guild = bot.get_guild(guild_id)
         if guild is None:
             raise HTTPException(status_code=404, detail="O bot não está neste servidor.")
@@ -780,8 +803,6 @@ def create_dashboard_app(bot: commands.Bot, settings: DashboardSettings) -> Fast
                 manageable_guilds[guild_id] = str(guild_data.get("name", "Servidor"))
 
         now = time.time()
-        for expired_id in [key for key, value in sessions.items() if value.expires_at <= now]:
-            sessions.pop(expired_id, None)
         await session_store.delete_expired(now)
 
         display_name = str(user.get("global_name") or user.get("username") or "Discord")
@@ -796,14 +817,13 @@ def create_dashboard_app(bot: commands.Bot, settings: DashboardSettings) -> Fast
             expires_at=now + SESSION_LIFETIME_SECONDS,
         )
         await session_store.save(session_id, dashboard_session)
-        sessions[session_id] = dashboard_session
         request.session.clear()
         request.session["sid"] = session_id
         return RedirectResponse("/panel", status_code=303)
 
     @app.get("/api/session")
     async def get_session(request: Request) -> dict[str, object]:
-        current = _session(request)
+        current = await _session(request)
         return {
             "id": current.user_id,
             "username": current.username,
@@ -814,7 +834,7 @@ def create_dashboard_app(bot: commands.Bot, settings: DashboardSettings) -> Fast
 
     @app.get("/api/guilds")
     async def get_guilds(request: Request) -> list[dict[str, object]]:
-        current = _session(request)
+        current = await _session(request)
         music = _music_cog()
         result: list[dict[str, object]] = []
         for guild_id, name in current.guilds.items():
@@ -911,7 +931,7 @@ def create_dashboard_app(bot: commands.Bot, settings: DashboardSettings) -> Fast
             await websocket.close(code=4403, reason="Origem não permitida")
             return
         try:
-            current = _session(websocket)
+            current = await _session(websocket)
             guild = bot.get_guild(guild_id)
             if guild is None:
                 await websocket.close(code=4403, reason="Servidor indisponível")
@@ -930,6 +950,10 @@ def create_dashboard_app(bot: commands.Bot, settings: DashboardSettings) -> Fast
         try:
             while True:
                 if time.monotonic() >= next_access_check:
+                    session_id = websocket.session.get("sid")
+                    if not isinstance(session_id, str) or await session_store.get(session_id) is None:
+                        await websocket.close(code=4401, reason="Sessão encerrada")
+                        return
                     if await _resolve_request_access(websocket, guild, current, force=True) == "none":
                         await websocket.close(code=4403, reason="Acesso ao servidor revogado")
                         return
@@ -1131,11 +1155,10 @@ def create_dashboard_app(bot: commands.Bot, settings: DashboardSettings) -> Fast
         request: Request,
         x_csrf_token: str | None = Header(default=None),
     ) -> dict[str, bool]:
-        current = _session(request)
+        current = await _session(request)
         _check_csrf(request, current, x_csrf_token)
         session_id = request.session.get("sid")
         if isinstance(session_id, str):
-            sessions.pop(session_id, None)
             await session_store.delete(session_id)
         request.session.clear()
         return {"ok": True}

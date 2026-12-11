@@ -231,3 +231,19 @@ def test_player_websocket_closes_when_membership_is_revoked(monkeypatch, tmp_pat
                 assert getattr(error, "code", None) == 4403
             else:
                 raise AssertionError("the player stream stayed open after access was revoked")
+
+
+def test_dashboard_session_database_is_authoritative(monkeypatch, tmp_path) -> None:
+    async def exercise() -> None:
+        member = FakeMember()
+        client, _guild = await authenticated_client(monkeypatch, tmp_path, member, FakeMusic())
+        try:
+            store = dashboard.DashboardSessionStore(tmp_path / "sessions.sqlite3")
+            sessions = await store.load()
+            session_id = next(iter(sessions))
+            await store.delete(session_id)
+            assert (await client.get("/api/session")).status_code == 401
+        finally:
+            await client.aclose()
+
+    asyncio.run(exercise())

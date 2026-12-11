@@ -101,6 +101,118 @@ def test_play_autocomplete_caches_short_search_results() -> None:
     asyncio.run(exercise())
 
 
+def test_cog_unload_waits_for_all_player_tasks() -> None:
+    async def exercise() -> None:
+        bot = commands.Bot(command_prefix="!", intents=discord.Intents.none())
+        music = Music(bot)
+        finalized = asyncio.Event()
+
+        async def worker() -> None:
+            try:
+                await asyncio.Event().wait()
+            finally:
+                finalized.set()
+
+        task = asyncio.create_task(worker())
+        await asyncio.sleep(0)
+
+        class FakePlayer:
+            def __init__(self) -> None:
+                self.closed = False
+                self.task = task
+
+            async def disconnect(self) -> None:
+                self.closed = True
+
+        async def persist_queue(_guild_id, _player) -> None:
+            return None
+
+        music.players[1] = FakePlayer()  # type: ignore[assignment]
+        music.persist_queue = persist_queue  # type: ignore[method-assign]
+        await music.cog_unload()
+
+        assert task.cancelled()
+        assert finalized.is_set()
+        await bot.close()
+
+    asyncio.run(exercise())
+
+
+def test_guild_removal_persists_and_closes_player_task() -> None:
+    async def exercise() -> None:
+        bot = commands.Bot(command_prefix="!", intents=discord.Intents.none())
+        music = Music(bot)
+        finalized = asyncio.Event()
+        persisted = []
+
+        async def worker() -> None:
+            try:
+                await asyncio.Event().wait()
+            finally:
+                finalized.set()
+
+        task = asyncio.create_task(worker())
+        await asyncio.sleep(0)
+
+        class FakePlayer:
+            def __init__(self) -> None:
+                self.closed = False
+                self.task = task
+
+            async def disconnect(self) -> None:
+                self.closed = True
+
+        player = FakePlayer()
+        music.players[1] = player  # type: ignore[assignment]
+
+        async def persist_queue(_guild_id, _player, *, include_current=False) -> None:
+            persisted.append(include_current)
+
+        music.persist_queue = persist_queue  # type: ignore[method-assign]
+        await music.on_guild_remove(SimpleNamespace(id=1))  # type: ignore[arg-type]
+
+        assert 1 not in music.players
+        assert player.closed
+        assert task.cancelled()
+        assert finalized.is_set()
+        assert persisted == [True]
+        await bot.close()
+
+    asyncio.run(exercise())
+
+
+def test_voice_channel_deletion_closes_only_its_player() -> None:
+    async def exercise() -> None:
+        bot = commands.Bot(command_prefix="!", intents=discord.Intents.none())
+        music = Music(bot)
+        persisted = []
+
+        class FakePlayer:
+            closed = False
+            task = None
+            voice = SimpleNamespace(channel=SimpleNamespace(id=42))
+
+            async def disconnect(self) -> None:
+                self.closed = True
+
+        player = FakePlayer()
+        music.players[1] = player  # type: ignore[assignment]
+
+        async def persist_queue(_guild_id, _player, *, include_current=False) -> None:
+            persisted.append(include_current)
+
+        music.persist_queue = persist_queue  # type: ignore[method-assign]
+        channel = SimpleNamespace(id=42, guild=SimpleNamespace(id=1))
+        await music.on_guild_channel_delete(channel)  # type: ignore[arg-type]
+
+        assert 1 not in music.players
+        assert player.closed
+        assert persisted == [True]
+        await bot.close()
+
+    asyncio.run(exercise())
+
+
 def test_player_actions_share_queue_state() -> None:
     voice = FakeVoiceClient()
     player = GuildPlayer.create(voice)  # type: ignore[arg-type]

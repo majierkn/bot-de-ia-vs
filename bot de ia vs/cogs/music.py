@@ -1918,17 +1918,48 @@ class Music(commands.GroupCog, group_name="music", group_description="ReproduÃ§Ã
             await self.persist_queue(member.guild.id, player, include_current=True)
             await player.disconnect()
 
+    @commands.Cog.listener()
+    async def on_guild_remove(self, guild: discord.Guild) -> None:
+        player = self.players.pop(guild.id, None)
+        if player is None:
+            return
+        player.closed = True
+        await self.persist_queue(guild.id, player, include_current=True)
+        task = player.task
+        if task is not None and task is not asyncio.current_task():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+        await player.disconnect()
+
+    @commands.Cog.listener()
+    async def on_guild_channel_delete(self, channel: discord.abc.GuildChannel) -> None:
+        player = self.players.get(channel.guild.id)
+        if player is None or player.voice.channel.id != channel.id:
+            return
+        self.players.pop(channel.guild.id, None)
+        player.closed = True
+        await self.persist_queue(channel.guild.id, player, include_current=True)
+        task = player.task
+        if task is not None and task is not asyncio.current_task():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+        await player.disconnect()
+
     async def cog_unload(self) -> None:
         if self.xp_task is not None:
             self.xp_task.cancel()
             await asyncio.gather(self.xp_task, return_exceptions=True)
         players = list(self.players.items())
         self.players.clear()
+        player_tasks: list[asyncio.Task[None]] = []
         for guild_id, player in players:
             await self.persist_queue(guild_id, player)
             await player.disconnect()
-            if player.task is not None:
+            if player.task is not None and player.task is not asyncio.current_task():
                 player.task.cancel()
+                player_tasks.append(player.task)
+        if player_tasks:
+            await asyncio.gather(*player_tasks, return_exceptions=True)
 
 
 async def _configured_channel_check(interaction: discord.Interaction[commands.Bot]) -> bool:
